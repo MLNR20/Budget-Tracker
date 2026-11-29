@@ -1548,19 +1548,27 @@ $("goal-detail").addEventListener("submit", async (e) => {
 /* Start                                                               */
 /* ------------------------------------------------------------------ */
 
+// Opened from a password-reset email: show the new-password form instead of signing in.
+// Returns false if the URL isn't a reset link.
+function openResetLink() {
+  const resetLink = location.hash.match(/^#reset-password=(.+)$/);
+  if (!resetLink) return false;
+  resetToken = decodeURIComponent(resetLink[1]);
+  clearResetFromUrl();
+  setAuthMode("reset");
+  showAuthScreen();
+  return true;
+}
+
+// Pasting the link into a tab that already has the app open changes only the fragment (no reload).
+window.addEventListener("hashchange", openResetLink);
+
 async function boot() {
   setAuthMode("login");
   // Tokens used to live in localStorage; drop any leftover from the older version.
   localStorage.removeItem("budget-tracker-token");
 
-  // Opened from a password-reset email: show the new-password form instead of signing in.
-  const resetLink = location.hash.match(/^#reset-password=(.+)$/);
-  if (resetLink) {
-    resetToken = decodeURIComponent(resetLink[1]);
-    clearResetFromUrl();
-    setAuthMode("reset");
-    return showAuthScreen();
-  }
+  if (openResetLink()) return;
 
   // No access token survives a page reload (it's memory-only), so try the refresh cookie:
   // if it is still valid the user is silently signed back in.
