@@ -1,6 +1,8 @@
 from fastapi import APIRouter, status
 
-from dependencies import CurrentUser, RecurringSvc
+from dependencies import CurrentUser, Paging, RecurringSvc
+from entities.transaction import TransactionType
+from schemas.pagination import Page
 from schemas.recurring import ProcessResult, RecurringCreate, RecurringResponse, RecurringUpdate
 
 router = APIRouter(prefix="/recurring", tags=["recurring"])
@@ -15,6 +17,18 @@ def create_rule(data: RecurringCreate, current_user: CurrentUser, service: Recur
 @router.get("", response_model=list[RecurringResponse])
 def list_rules(current_user: CurrentUser, service: RecurringSvc):
     return service.list(current_user.id)
+
+
+@router.get("/paged", response_model=Page[RecurringResponse])
+def page_rules(
+    current_user: CurrentUser,
+    service: RecurringSvc,
+    paging: Paging,
+    type: TransactionType | None = None,
+    is_active: bool | None = None,
+):
+    """`sort_by`: description, amount or next_run_date."""
+    return service.page(current_user.id, paging, type=type, is_active=is_active)
 
 
 @router.post("/process", response_model=ProcessResult)

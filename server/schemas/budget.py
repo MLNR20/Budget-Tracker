@@ -24,3 +24,13 @@ class BudgetResponse(BaseModel):
     date_created: datetime
     date_updated: datetime
     is_active: bool
+
+
+class BudgetOption(BaseModel):
+    """Every budget in brief, for dropdowns and "left to split" hints."""
+
+    id: int
+    name: str
+    current_amount: Decimal
+    allocated: Decimal  # sum of its cards
+    goal_id: int | None  # the goal it funds, if any

@@ -1,6 +1,7 @@
+from decimal import Decimal
 from typing import Sequence
 
-from sqlalchemy import delete, select
+from sqlalchemy import delete, func, select
 
 from entities.transaction import Transaction, TransactionType
 from repositories.base import BaseRepository
@@ -8,6 +9,15 @@ from repositories.base import BaseRepository
 
 class TransactionRepository(BaseRepository[Transaction]):
     model = Transaction
+    sortable = {
+        "date": Transaction.date_created,
+        "description": Transaction.description,
+        "category": Transaction.category,
+        "type": Transaction.type,
+        "amount": Transaction.amount,
+    }
+    searchable = (Transaction.description, Transaction.category)
+    default_order = (Transaction.date_created.desc(), Transaction.id.desc())  # newest first
 
     def get_for_user(self, transaction_id: int, user_id: int) -> Transaction | None:
         return self.first(id=transaction_id, user_id=user_id)
@@ -50,6 +60,15 @@ class TransactionRepository(BaseRepository[Transaction]):
             .order_by(Transaction.category)
         )
         return list(self.session.scalars(stmt).all())
+
+    def totals_for_user(self, user_id: int) -> Sequence[tuple[TransactionType, Decimal, int]]:
+        """(type, sum of amounts, number of rows) per transaction type."""
+        stmt = (
+            select(Transaction.type, func.sum(Transaction.amount), func.count())
+            .where(Transaction.user_id == user_id)
+            .group_by(Transaction.type)
+        )
+        return self.session.execute(stmt).tuples().all()
 
     def delete_all_for_user(self, user_id: int) -> None:
         self.session.execute(delete(Transaction).where(Transaction.user_id == user_id))

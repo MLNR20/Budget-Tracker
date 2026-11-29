@@ -10,16 +10,19 @@ from repositories.base import BaseRepository
 
 class RecurringTransactionRepository(BaseRepository[RecurringTransaction]):
     model = RecurringTransaction
+    sortable = {
+        "description": RecurringTransaction.description,
+        "amount": RecurringTransaction.amount,
+        "next_run_date": RecurringTransaction.next_run_date,
+    }
+    searchable = (RecurringTransaction.description, RecurringTransaction.category)
+    default_order = (RecurringTransaction.next_run_date.asc(), RecurringTransaction.id.asc())
 
     def get_for_user(self, rule_id: int, user_id: int) -> RecurringTransaction | None:
         return self.first(id=rule_id, user_id=user_id)
 
     def list_for_user(self, user_id: int) -> Sequence[RecurringTransaction]:
-        return self.list(
-            limit=500,
-            order_by=(RecurringTransaction.next_run_date.asc(), RecurringTransaction.id.asc()),
-            user_id=user_id,
-        )
+        return self.list(limit=500, order_by=self.default_order, user_id=user_id)
 
     def lock_due(self, user_id: int, today: date) -> Sequence[RecurringTransaction]:
         """Active rules that are due, locked for the rest of the transaction.

@@ -1,7 +1,7 @@
 from fastapi import APIRouter, Query, status
 
-from dependencies import CardSvc, CurrentUser
-from schemas import CardCreate, CardResponse, CardUpdate
+from dependencies import CardSvc, CurrentUser, Paging
+from schemas import CardCreate, CardResponse, CardUpdate, CardWithBudget, Page
 
 router = APIRouter(prefix="/cards", tags=["cards"])
 
@@ -21,6 +21,14 @@ def list_cards(
     limit: int = Query(100, ge=1, le=500),
 ):
     return service.list(current_user.id, budget_id=budget_id, skip=skip, limit=limit)
+
+
+@router.get("/paged", response_model=Page[CardWithBudget])
+def page_cards(
+    current_user: CurrentUser, service: CardSvc, paging: Paging, budget_id: int | None = None
+):
+    """`sort_by`: name, amount or date."""
+    return service.page(current_user.id, paging, budget_id=budget_id)
 
 
 @router.get("/{card_id}", response_model=CardResponse)

@@ -1,0 +1,834 @@
+/* ------------------------------------------------------------------ */
+/* Reusable UI: dynamic form, pager, data table (on DataTables), page  */
+/* header, and the CRUD page template that puts them together.         */
+/* Nothing in here knows about budgets or transactions.                */
+/* `escapeHtml()` comes from app.js.                                   */
+/* ------------------------------------------------------------------ */
+
+let componentCount = 0;
+
+function element(tag, { className = "", text = "", ...properties } = {}) {
+  const node = document.createElement(tag);
+  node.className = className;
+  if (text) node.textContent = text;
+  Object.assign(node, properties);
+  return node;
+}
+
+// Options may be written as "Food" or as { value: "food", label: "Food" }.
+const asOption = (o) => (typeof o === "object" ? o : { value: o, label: o });
+
+function fillSelect(select, options) {
+  const selected = select.value;
+  select.replaceChildren(
+    ...options.map(asOption).map((o) => new Option(o.label, String(o.value)))
+  );
+  if ([...select.options].some((o) => o.value === selected)) select.value = selected;
+}
+
+/* ------------------------------------------------------------------ */
+/* Dynamic form: built from a list of field definitions                */
+/* ------------------------------------------------------------------ */
+
+/*
+ * createDynamicForm(host, {
+ *   title, submitLabel, submitIcon, cancelLabel,
+ *   formClass, layout,          // classes for the <form> and for its field grid
+ *   inlineActions,              // put the buttons in the grid, next to the fields
+ *   fields: [{
+ *     name, label, type,        // text | number | date | select | textarea | icons
+ *     options,                  // select and icons
+ *     value,                    // default value, or a function returning it
+ *     disabled,
+ *     required, requiredMessage, min, max, step, minMessage, maxLength, placeholder, rows,
+ *     nullable,                 // send null instead of "" when left empty
+ *     hideLabel, optional,      // label only for screen readers / "(optional)" suffix
+ *     span,                     // grid classes for this field
+ *     validate(value, values),  // return an error message, or nothing
+ *   }],
+ *   onSubmit(values, form),     // may be async; a thrown error is shown in the form
+ *   onCancel(), onChange(values, form),
+ * })
+ */
+function createDynamicForm(host, config) {
+  const uid = `form${++componentCount}`;
+  const form = element("form", { className: config.formClass || "", noValidate: true });
+  const heading = element("h3", { className: "mb-4 text-lg font-semibold" });
+  const grid = element("div", { className: config.layout || "grid gap-4" });
+  const formError = element("p", {
+    className: `col-span-full hidden rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700 ${config.inlineActions ? "order-last" : ""}`,
+  });
+  formError.setAttribute("role", "alert");
+  const actions = element("div", {
+    className: config.inlineActions ? "flex gap-2 self-end" : "col-span-full flex gap-2",
+  });
+  const submit = element("button", {
+    type: "submit",
+    className: `btn-primary ${config.fullWidthSubmit ? "w-full" : ""}`,
+  });
+  const cancel = element("button", { type: "button", className: "btn-secondary hidden" });
+  actions.append(submit, cancel);
+
+  const fields = new Map(); // name -> { field, wrapper, input, error, hint }
+
+  for (const field of config.fields) {
+    const id = `${uid}-${field.name}`;
+    const type = field.type || "text";
+    const wrapper = element("div", { className: field.span || "" });
+
+    const label = element(type === "icons" ? "span" : "label", {
+      className: field.hideLabel ? "sr-only" : "label",
+      text: field.label,
+    });
+    if (type !== "icons") label.htmlFor = id;
+    if (field.optional) {
+      label.append(" ", element("span", { className: "font-normal text-slate-400", text: "(optional)" }));
+    }
+
+    let input;
+    if (type === "select") {
+      input = element("select", { id, className: "input disabled:bg-slate-100 disabled:text-slate-500" });
+      fillSelect(input, field.options || []);
+    } else if (type === "textarea") {
+      input = element("textarea", { id, className: "input", rows: field.rows || 3 });
+    } else if (type === "icons") {
+      input = element("div", { className: "flex flex-wrap gap-2" });
+      input.innerHTML = field.options
+        .map(
+          (icon) => `
+          <label class="cursor-pointer" title="${escapeHtml(icon)}">
+            <input type="radio" name="${id}" value="${escapeHtml(icon)}" class="peer sr-only" />
+            <span class="flex size-9 items-center justify-center rounded-lg border border-slate-300 text-slate-500 peer-checked:border-blue-500 peer-checked:bg-blue-50 peer-checked:text-blue-600 peer-focus-visible:ring-2 peer-focus-visible:ring-blue-300">
+              <i class="bi bi-${escapeHtml(icon)}"></i>
+            </span>
+          </label>`
+        )
+        .join("");
+    } else {
+      input = element("input", { id, type, className: "input" });
+    }
+
+    for (const attribute of ["placeholder", "min", "max", "step", "maxLength"]) {
+      if (field[attribute] !== undefined && type !== "icons" && type !== "select") {
+        input.setAttribute(attribute.toLowerCase(), field[attribute]);
+      }
+    }
+    if (field.hideLabel) input.setAttribute("aria-label", field.label);
+
+    const error = element("p", { className: "field-error", id: `${id}-error` });
+    const hint = element("p", { className: "mt-1 hidden text-sm text-slate-500" });
+    wrapper.append(label, input, hint, error);
+    grid.append(wrapper);
+    fields.set(field.name, { field, wrapper, input, error, hint });
+  }
+
+  grid.append(formError, actions);
+  form.append(heading, grid);
+  host.replaceChildren(form);
+
+  function read({ field, input }) {
+    if (field.type === "icons") return input.querySelector("input:checked")?.value || "";
+    return input.value.trim();
+  }
+
+  function write({ field, input }, value) {
+    const text = value === null || value === undefined ? "" : String(value);
+    if (field.type === "icons") {
+      input.querySelectorAll("input").forEach((radio) => (radio.checked = radio.value === text));
+    } else {
+      input.value = text;
+    }
+  }
+
+  function defaultValue(field) {
+    const value = typeof field.value === "function" ? field.value() : field.value;
+    if (value !== undefined) return value;
+    if (field.type === "select" || field.type === "icons") {
+      return field.options?.length ? asOption(field.options[0]).value : "";
+    }
+    return "";
+  }
+
+  function values() {
+    const result = {};
+    for (const [name, entry] of fields) {
+      const value = read(entry);
+      result[name] = value === "" && entry.field.nullable ? null : value;
+    }
+    return result;
+  }
+
+  function setFieldError({ field, input, error }, message) {
+    error.textContent = message;
+    error.classList.toggle("hidden", !message);
+    if (field.type !== "icons") {
+      input.classList.toggle("border-red-500", Boolean(message));
+      input.setAttribute("aria-invalid", String(Boolean(message)));
+      if (message) input.setAttribute("aria-describedby", error.id);
+      else input.removeAttribute("aria-describedby");
+    }
+  }
+
+  function problemWith(entry, all) {
+    const { field, input } = entry;
+    const value = read(entry);
+    if (input.validity?.badInput) return `Enter a valid ${field.type === "date" ? "date" : "number"}.`;
+    if (field.required && value === "") {
+      return field.requiredMessage || `Enter ${field.label.toLowerCase()}.`;
+    }
+    if (field.type === "number" && value !== "" && field.min !== undefined && Number(value) < field.min) {
+      return field.minMessage || `${field.label} must be at least ${field.min}.`;
+    }
+    return field.validate?.(value, all) || "";
+  }
+
+  function validate() {
+    const all = values();
+    let firstInvalid = null;
+    for (const entry of fields.values()) {
+      const message = entry.input.disabled ? "" : problemWith(entry, all);
+      setFieldError(entry, message);
+      if (message && !firstInvalid) firstInvalid = entry;
+    }
+    firstInvalid?.input.focus();
+    return !firstInvalid;
+  }
+
+  const api = {
+    element: form,
+    values,
+    set(newValues) {
+      for (const [name, value] of Object.entries(newValues)) {
+        if (fields.has(name)) write(fields.get(name), value);
+      }
+    },
+    reset() {
+      for (const entry of fields.values()) {
+        write(entry, defaultValue(entry.field));
+        setFieldError(entry, "");
+        if (entry.field.type !== "icons") entry.input.disabled = Boolean(entry.field.disabled);
+      }
+      api.setError("");
+    },
+    setError(message) {
+      formError.textContent = message;
+      formError.classList.toggle("hidden", !message);
+    },
+    setHint(name, text) {
+      const { hint } = fields.get(name);
+      hint.textContent = text;
+      hint.classList.toggle("hidden", !text);
+    },
+    setOptions(name, options) {
+      fillSelect(fields.get(name).input, options);
+    },
+    setDisabled(name, disabled) {
+      fields.get(name).input.disabled = disabled;
+    },
+    // Change the wording, e.g. to switch between "add" and "edit".
+    setMode({ title = "", submitLabel = "Save", submitIcon = "", cancelLabel = "" }) {
+      heading.textContent = title;
+      heading.classList.toggle("hidden", !title);
+      submit.innerHTML = `${submitIcon ? `<i class="bi bi-${escapeHtml(submitIcon)} mr-1"></i>` : ""}${escapeHtml(submitLabel)}`;
+      cancel.textContent = cancelLabel;
+      cancel.classList.toggle("hidden", !cancelLabel);
+    },
+    focus(name = config.fields[0].name) {
+      fields.get(name).input.focus();
+    },
+  };
+
+  const changed = (e) => {
+    for (const entry of fields.values()) {
+      if (entry.wrapper.contains(e.target)) setFieldError(entry, "");
+    }
+    config.onChange?.(values(), api);
+  };
+  form.addEventListener("input", changed);
+  form.addEventListener("change", (e) => {
+    e.stopPropagation(); // a surrounding page's "change" handlers aren't meant for form fields
+    changed(e);
+  });
+
+  form.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (submit.disabled) return;
+    api.setError("");
+    if (!validate()) return;
+    submit.disabled = true;
+    try {
+      await config.onSubmit(values(), api);
+    } catch (err) {
+      // e.g. a server rule such as "Not enough left in budget to split"
+      if (err.message !== "Unauthorized") api.setError(err.message);
+    } finally {
+      submit.disabled = false;
+    }
+  });
+  cancel.addEventListener("click", () => config.onCancel?.());
+
+  api.setMode(config);
+  api.reset();
+  config.onChange?.(api.values(), api); // so hints are right before the first keystroke
+  return api;
+}
+
+/* ------------------------------------------------------------------ */
+/* Pager and paged list: for pages of tiles (tables use DataTables)    */
+/* ------------------------------------------------------------------ */
+
+// 1 … 4 5 6 … 12
+function pageNumbers(page, pages) {
+  const wanted = [...new Set([1, page - 1, page, page + 1, pages])]
+    .filter((n) => n >= 1 && n <= pages)
+    .sort((a, b) => a - b);
+  return wanted.flatMap((n, i) => {
+    const gap = n - (wanted[i - 1] ?? 0);
+    if (gap === 2) return [n - 1, n]; // a gap of one page: show it rather than "…"
+    return gap > 2 ? ["…", n] : [n];
+  });
+}
+
+const pageSizeOptions = (sizes) => sizes.map((n) => ({ value: n, label: `${n} per page` }));
+
+// compact: draw nothing while everything fits on the smallest page.
+function renderPager(host, { page, pages, total, page_size, pageSizes, compact, onPage, onPageSize }) {
+  const focused = host.contains(document.activeElement) ? document.activeElement.dataset.pager : null;
+  host.replaceChildren();
+  if (!total || (compact && total <= pageSizes[0])) return;
+
+  const from = (page - 1) * page_size + 1;
+  const to = Math.min(total, page * page_size);
+  const bar = element("div", { className: "mt-4 flex flex-wrap items-center justify-between gap-3 text-sm" });
+  bar.append(element("p", { className: "text-slate-500", text: `Showing ${from}–${to} of ${total}` }));
+
+  const size = element("select", { className: "input !w-auto" });
+  size.setAttribute("aria-label", "Items per page");
+  size.dataset.pager = "size";
+  fillSelect(size, pageSizeOptions(pageSizes));
+  size.value = String(page_size);
+  size.addEventListener("change", () => onPageSize(Number(size.value)));
+
+  const nav = element("nav", { className: "flex items-center gap-1" });
+  nav.setAttribute("aria-label", "Pagination");
+  const button = (key, label, target, { active = false, disabled = false, html = "" } = {}) => {
+    const node = element("button", {
+      type: "button",
+      className: `min-w-9 rounded-lg border px-2 py-1.5 transition disabled:cursor-default disabled:opacity-40 ${
+        active ? "border-blue-600 bg-blue-600 text-white" : "border-slate-300 bg-white text-slate-600 enabled:hover:bg-slate-100"
+      }`,
+      disabled,
+    });
+    if (html) node.innerHTML = html;
+    else node.textContent = label;
+    node.setAttribute("aria-label", label);
+    if (active) node.setAttribute("aria-current", "page");
+    node.dataset.pager = key;
+    node.addEventListener("click", () => onPage(target));
+    return node;
+  };
+
+  nav.append(button("prev", "Previous page", page - 1, { disabled: page <= 1, html: '<i class="bi bi-chevron-left"></i>' }));
+  for (const n of pageNumbers(page, pages)) {
+    nav.append(
+      n === "…"
+        ? element("span", { className: "px-1 text-slate-400", text: n })
+        : button(String(n), String(n), n, { active: n === page })
+    );
+  }
+  nav.append(button("next", "Next page", page + 1, { disabled: page >= pages, html: '<i class="bi bi-chevron-right"></i>' }));
+
+  const right = element("div", { className: "flex flex-wrap items-center gap-3" });
+  right.append(size, nav);
+  bar.append(right);
+  host.append(bar);
+  if (focused) host.querySelector(`[data-pager="${focused}"]:enabled`)?.focus();
+}
+
+// Keeps the page position, fetches that page, draws it and the pager.
+function createPagedList({ fetchPage, render, pagerHost, pageSizes = [10, 25, 50], compact = false, onError }) {
+  const initialQuery = () => ({ page: 1, page_size: pageSizes[0] });
+  let query = initialQuery();
+  let requestId = 0; // so a slow, older response can't overwrite a newer one
+
+  async function load() {
+    const id = ++requestId;
+    try {
+      const result = await fetchPage({ ...query });
+      if (id !== requestId) return;
+      query.page = result.page; // the server clamps a page past the end
+      onError?.("");
+      render(result);
+      renderPager(pagerHost, {
+        ...result,
+        pageSizes,
+        compact,
+        onPage: (page) => {
+          query.page = page;
+          load();
+        },
+        onPageSize: (size) => {
+          query = { page: 1, page_size: size };
+          load();
+        },
+      });
+    } catch (err) {
+      if (id === requestId && err.message !== "Unauthorized") onError?.(err.message);
+    }
+  }
+
+  return {
+    load,
+    reset() {
+      requestId += 1; // ignore anything still in flight
+      query = initialQuery();
+      pagerHost.replaceChildren();
+    },
+  };
+}
+
+// The same page shape the API returns, cut from an array that is already loaded.
+function pageOfArray(items, { page, page_size }) {
+  const pages = Math.max(1, Math.ceil(items.length / page_size));
+  const current = Math.min(page, pages);
+  const start = (current - 1) * page_size;
+  return { items: items.slice(start, start + page_size), total: items.length, page: current, page_size, pages };
+}
+
+/* ------------------------------------------------------------------ */
+/* Data table: the DataTables library, fed one page at a time          */
+/* ------------------------------------------------------------------ */
+
+// True when a search or filter is narrowing the list (decides which "empty" message to show).
+const isFiltered = (query) =>
+  Object.entries(query).some(
+    ([key, value]) => value && !["page", "page_size", "sort_by", "sort_dir"].includes(key)
+  );
+
+const LAST_PAGE = 1_000_000; // the server answers with the real last page
+
+/*
+ * createDataTable(host, {
+ *   fetchPage(query),         // -> { items, total, page }
+ *   controls,                 // [{ name, type: "search" | "select", label, options }]
+ *   pageSizes, onError,
+ *   columns: [{ label, sortKey, align: "right", render(row) -> HTML }],
+ *   actions: [{ name, label, icon, visible(row), onClick(row, button) }],  // label/icon may be functions
+ *   emptyText, filteredEmptyText,
+ * })
+ * A cell may hold its own button: <button data-action="name" data-id="${row.id}">.
+ *
+ * DataTables draws the table, search box, "per page" menu, sorting and pager (styled in
+ * index.html); the server does the actual paging. Nothing is built or fetched until load().
+ */
+function createDataTable(host, config) {
+  const columns = config.columns;
+  const actions = config.actions || [];
+  const rowActions = actions.filter((a) => !a.hidden); // hidden ones are drawn inside cells
+  const pageSizes = config.pageSizes || [10, 25, 50];
+  const controls = config.controls || [];
+  const search = controls.find((c) => c.type === "search");
+  const filterControls = controls.filter((c) => c.type === "select");
+  const options = new Map(filterControls.map((c) => [c.name, c.options]));
+
+  let table = null; // the DataTables instance
+  let filters = {}; // chosen values of the filter dropdowns
+  let rows = [];
+  let query = {}; // what was last asked of the server
+  let failed = false;
+  let jumpTo = null; // a page to ask for instead of the one DataTables is on
+  let generation = 0; // answers meant for a destroyed table are ignored
+
+  const resolve = (value, row) => (typeof value === "function" ? value(row) : value);
+
+  function actionButtons(row) {
+    return rowActions
+      .filter((a) => (a.visible ? a.visible(row) : true))
+      .map((a) => {
+        const label = escapeHtml(resolve(a.label, row));
+        return `<button type="button" class="btn-icon ml-1" data-action="${a.name}" data-id="${row.id}" aria-label="${label}" title="${label}"><i class="bi bi-${resolve(a.icon, row)}"></i></button>`;
+      })
+      .join("");
+  }
+
+  function tableColumns() {
+    const result = columns.map((column) => ({
+      title: escapeHtml(column.label),
+      data: null,
+      orderable: Boolean(column.sortKey),
+      className: column.align === "right" ? "cell-end" : "",
+      render: (_data, _type, row) => column.render(row),
+    }));
+    if (rowActions.length) {
+      result.push({
+        title: '<span class="sr-only">Actions</span>',
+        data: null,
+        orderable: false,
+        className: "cell-actions",
+        render: (_data, _type, row) => actionButtons(row),
+      });
+    }
+    return result;
+  }
+
+  function filterSelect(control) {
+    const select = element("select", { className: "input !w-auto max-w-full" });
+    select.setAttribute("aria-label", control.label);
+    select.dataset.filter = control.name;
+    fillSelect(select, options.get(control.name));
+    select.addEventListener("change", () => {
+      filters[control.name] = select.value;
+      table.draw(); // back to the first page
+    });
+    return select;
+  }
+
+  // DataTables asks for a page; translate the request for our API and hand the answer back.
+  function fetchRows(request, done) {
+    const mine = generation;
+    const shownPage = Math.floor(request.start / request.length) + 1;
+    const order = request.order[0];
+    const column = order?.dir ? columns[order.column] : null;
+    const asked = {
+      page: jumpTo ?? shownPage,
+      page_size: request.length,
+      search: request.search?.value.trim() || "",
+      sort_by: column?.sortKey || null,
+      sort_dir: column ? order.dir : null,
+      ...filters,
+    };
+    jumpTo = null;
+    query = asked;
+    const outdated = () => mine !== generation || asked !== query;
+    const answer = (items, total) =>
+      done({ draw: request.draw, recordsTotal: total, recordsFiltered: total, data: items });
+
+    config
+      .fetchPage(asked)
+      .then((result) => {
+        if (outdated()) return;
+        failed = false;
+        rows = result.items;
+        config.onError?.("");
+        answer(result.items, result.total);
+        // The server clamps a page past the end; bring the pager in line with it.
+        if (result.page !== shownPage) {
+          setTimeout(() => mine === generation && table.page(result.page - 1).draw(false));
+        }
+      })
+      .catch((err) => {
+        if (outdated() || err.message === "Unauthorized") return;
+        failed = true;
+        rows = [];
+        answer([], 0);
+        config.onError?.(err.message);
+      });
+  }
+
+  function afterDraw() {
+    const empty = host.querySelector("td.dt-empty");
+    if (empty) {
+      empty.textContent = failed
+        ? "Couldn't load this list."
+        : isFiltered(query)
+          ? config.filteredEmptyText || "Nothing matches your search."
+          : config.emptyText || "Nothing here yet.";
+    }
+    host.classList.toggle("table-empty", Boolean(empty)); // hides the pager
+  }
+
+  function build(position) {
+    if (!window.DataTable) {
+      host.textContent = "Couldn't load the table library. Check your connection and reload.";
+      return;
+    }
+    const node = element("table");
+    host.replaceChildren(node);
+    const size = position?.page_size || pageSizes[0];
+    table = new window.DataTable(node, {
+      serverSide: true,
+      ajax: fetchRows,
+      columns: tableColumns(),
+      order: [], // the server's default order until a heading is clicked
+      orderMulti: false,
+      autoWidth: false,
+      searching: Boolean(search),
+      searchDelay: 300,
+      pageLength: size,
+      displayStart: position ? (position.page - 1) * size : 0,
+      lengthMenu: [pageSizes, pageSizes.map((n) => `${n} per page`)],
+      drawCallback: afterDraw,
+      layout: {
+        topStart: null,
+        topEnd: null,
+        top: [...(search ? ["search"] : []), "pageLength", ...filterControls.map(filterSelect)],
+        bottomStart: "info",
+        bottomEnd: { paging: { firstLast: false } },
+      },
+      language: {
+        search: "",
+        searchPlaceholder: search?.label || "",
+        lengthMenu: "_MENU_",
+        info: "Showing _START_–_END_ of _TOTAL_",
+        infoEmpty: "",
+        infoFiltered: "",
+        loadingRecords: "Loading…",
+        paginate: {
+          previous: '<i class="bi bi-chevron-left"></i>',
+          next: '<i class="bi bi-chevron-right"></i>',
+        },
+        aria: { paginate: { previous: "Previous page", next: "Next page" } },
+      },
+    });
+    host.querySelector(".dt-search input")?.setAttribute("aria-label", search.label);
+    host.querySelector(".dt-length select")?.setAttribute("aria-label", "Items per page");
+  }
+
+  function showFilterValues() {
+    for (const select of host.querySelectorAll("select[data-filter]")) {
+      select.value = filters[select.dataset.filter] || "";
+    }
+  }
+
+  host.addEventListener("click", (e) => {
+    const button = e.target.closest("[data-action]");
+    if (!button || !host.contains(button)) return;
+    const row = rows.find((r) => r.id === Number(button.dataset.id));
+    if (row) actions.find((a) => a.name === button.dataset.action)?.onClick(row, button);
+  });
+
+  return {
+    // Fetch the current page again (building the table the first time).
+    load() {
+      if (table) table.ajax.reload(null, false);
+      else build();
+    },
+    // Restore a position, e.g. { page: 2, page_size: 10 }.
+    goTo(position) {
+      if (!table) return build(position);
+      table.page.len(position.page_size);
+      table.page(position.page - 1).draw(false);
+    },
+    firstPage() {
+      if (table) table.page(0).draw(false);
+      else build();
+    },
+    // Drop search, filters and sort and show the end of the list (where a new item lands).
+    showLast() {
+      filters = {};
+      jumpTo = LAST_PAGE;
+      if (!table) return build();
+      showFilterValues();
+      table.search("");
+      table.order([]);
+      table.draw();
+    },
+    // Change filter values: results start again from the first page.
+    setQuery(changes) {
+      Object.assign(filters, changes);
+      if (!table) return build();
+      showFilterValues();
+      table.draw();
+    },
+    query: () => ({ ...filters }),
+    setOptions(name, list) {
+      options.set(name, list);
+      const select = host.querySelector(`select[data-filter="${name}"]`);
+      if (select) fillSelect(select, list);
+    },
+    // Remove the table entirely; the next load() starts clean.
+    reset() {
+      generation += 1;
+      table?.destroy();
+      table = null;
+      filters = {};
+      rows = [];
+      query = {};
+      jumpTo = null;
+      host.replaceChildren();
+    },
+  };
+}
+
+/* ------------------------------------------------------------------ */
+/* Page header: title and subheader on the left, buttons on the right  */
+/* ------------------------------------------------------------------ */
+
+function createPageHeader(host, { title, description }) {
+  const text = element("div", { className: "min-w-0 flex-[1_1_16rem]" });
+  text.append(element("h2", { className: "text-2xl font-semibold", text: title }));
+  if (description) {
+    // 1.075rem is Tailwind's "small" size (0.875rem) plus 0.2rem.
+    text.append(element("p", { className: "mt-1 text-[1.075rem] text-slate-500", text: description }));
+  }
+  const actions = element("div", { className: "flex flex-wrap justify-end gap-2" });
+  const header = element("header", { className: "mb-5 flex flex-wrap items-start justify-between gap-3" });
+  header.append(text, actions);
+  host.replaceChildren(header);
+
+  return {
+    addButton({ label, icon, className = "btn-primary", onClick }) {
+      const button = element("button", { type: "button", className });
+      button.innerHTML = `<i class="bi bi-${escapeHtml(icon)} mr-1"></i>${escapeHtml(label)}`;
+      button.addEventListener("click", onClick);
+      actions.append(button);
+      return button;
+    },
+  };
+}
+
+/* ------------------------------------------------------------------ */
+/* CRUD page template                                                  */
+/* ------------------------------------------------------------------ */
+
+/*
+ * One layout for every list page: a card holding the page header (with the "New …" button),
+ * the add/edit form, the data table and its pager.
+ *
+ * createCrudPage(host, {
+ *   title, description, addLabel,
+ *   service,                  // { page(query), create(data), update(id, data), remove(id) }
+ *   table: { columns, controls, pageSizes, emptyText, filteredEmptyText },
+ *   form(row),                // may be async; row is null for "new". Returns dynamic-form
+ *                             // config plus an optional toPayload(values)
+ *   confirmDelete(row),       // the question to ask before deleting
+ *   actions,                  // extra row actions; onClick(row, page, button)
+ *   headerActions,            // [{ label, icon, className, onClick(page) }]
+ *   showNew: "first" | "last",// jump to where a created item appears (default: stay)
+ *   onSaved(saved, row, page),// after a create (row is null) or an update
+ *   onChanged(),              // after anything is created, updated or deleted
+ * })
+ */
+function createCrudPage(host, config) {
+  host.innerHTML = `
+    <div class="p-4">
+      <section class="panel">
+        <div data-part="header"></div>
+        <p data-part="error" class="mb-4 hidden rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700" role="alert"></p>
+        <p data-part="info" class="mb-4 hidden rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-700" role="status"></p>
+        <div data-part="form" class="mb-4 hidden rounded-xl border border-slate-200 bg-slate-50 p-4"></div>
+        <div data-part="table"></div>
+      </section>
+    </div>`;
+  const part = (name) => host.querySelector(`[data-part="${name}"]`);
+
+  let editingId = null;
+  let formRequest = 0; // so a slow form() can't open over a newer one
+
+  function showMessage(name, message) {
+    part(name).textContent = message;
+    part(name).classList.toggle("hidden", !message);
+  }
+  const showError = (message) => showMessage("error", message);
+  const showInfo = (message) => showMessage("info", message);
+
+  function closeForm() {
+    formRequest += 1;
+    editingId = null;
+    part("form").replaceChildren();
+    part("form").classList.add("hidden");
+  }
+
+  // Show any dynamic form in the page's form area (the add/edit form, or a page-specific one).
+  function showForm(formConfig) {
+    part("form").classList.remove("hidden");
+    const form = createDynamicForm(part("form"), {
+      cancelLabel: "Cancel",
+      layout: "grid gap-4 sm:grid-cols-2 lg:grid-cols-4",
+      onCancel: closeForm,
+      ...formConfig,
+    });
+    form.focus(formConfig.fields.find((f) => !f.disabled && f.type !== "icons")?.name);
+    part("form").scrollIntoView({ behavior: "smooth", block: "nearest" });
+    return form;
+  }
+
+  async function openForm(row = null) {
+    closeForm();
+    const request = formRequest;
+    showError("");
+    showInfo("");
+    try {
+      const formConfig = await config.form(row);
+      if (request !== formRequest) return;
+      editingId = row ? row.id : null;
+      showForm({
+        ...formConfig,
+        onSubmit: async (values) => {
+          const data = formConfig.toPayload ? formConfig.toPayload(values) : values;
+          const saved = row
+            ? await config.service.update(row.id, data)
+            : await config.service.create(data);
+          closeForm();
+          if (!row && config.showNew === "first") table.firstPage();
+          else if (!row && config.showNew === "last") table.showLast();
+          else table.load();
+          config.onSaved?.(saved, row, page);
+          config.onChanged?.();
+        },
+      });
+    } catch (err) {
+      if (err.message !== "Unauthorized") showError(err.message);
+    }
+  }
+
+  // Run something a button asked for, showing any failure above the table.
+  async function run(task) {
+    showError("");
+    try {
+      await task();
+    } catch (err) {
+      if (err.message !== "Unauthorized") showError(err.message);
+    }
+  }
+
+  async function remove(row) {
+    if (config.confirmDelete && !confirm(config.confirmDelete(row))) return;
+    await run(async () => {
+      await config.service.remove(row.id);
+      if (editingId === row.id) closeForm();
+      showInfo("");
+      table.load();
+      config.onChanged?.();
+    });
+  }
+
+  const table = createDataTable(part("table"), {
+    ...config.table,
+    fetchPage: config.service.page,
+    onError: showError,
+    actions: [
+      ...(config.actions || []).map((a) => ({
+        ...a,
+        onClick: (row, button) => run(() => a.onClick(row, page, button)),
+      })),
+      { name: "edit", label: "Edit", icon: "pencil", onClick: openForm },
+      { name: "delete", label: "Delete", icon: "trash", onClick: remove },
+    ],
+  });
+
+  const header = createPageHeader(part("header"), config);
+  for (const action of config.headerActions || []) {
+    header.addButton({ ...action, onClick: () => run(() => action.onClick(page)) });
+  }
+  header.addButton({ label: config.addLabel, icon: "plus-lg", onClick: () => openForm() });
+
+  const page = {
+    table,
+    load: () => table.load(),
+    openForm,
+    showForm,
+    closeForm,
+    showError,
+    showInfo,
+    remove,
+    reset() {
+      closeForm();
+      showError("");
+      showInfo("");
+      table.reset();
+    },
+  };
+  return page;
+}

@@ -1,6 +1,6 @@
 from typing import Annotated
 
-from fastapi import Depends, HTTPException, status
+from fastapi import Depends, HTTPException, Query, status
 from fastapi.security import OAuth2PasswordBearer
 from sqlalchemy.orm import Session
 
@@ -14,6 +14,7 @@ from repositories.recurring_transaction_repository import RecurringTransactionRe
 from repositories.refresh_token_repository import RefreshTokenRepository
 from repositories.transaction_repository import TransactionRepository
 from repositories.user_repository import UserRepository
+from schemas.pagination import MAX_PAGE_SIZE, PageParams, SortDirection
 from security import decode_access_token
 from services import (
     AnalyticsService,
@@ -28,6 +29,22 @@ from services import (
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="auth/login")
 
 DbSession = Annotated[Session, Depends(get_db)]
+
+
+def get_page_params(
+    page: int = Query(1, ge=1, le=1_000_000),
+    page_size: int = Query(10, ge=1, le=MAX_PAGE_SIZE),
+    search: str | None = Query(None, max_length=100),
+    sort_by: str | None = Query(None, max_length=30),
+    sort_dir: SortDirection = SortDirection.asc,
+) -> PageParams:
+    """The query string shared by every `/paged` endpoint."""
+    return PageParams(
+        page=page, page_size=page_size, search=search, sort_by=sort_by, sort_dir=sort_dir
+    )
+
+
+Paging = Annotated[PageParams, Depends(get_page_params)]
 
 
 def get_user_repository(db: DbSession) -> UserRepository:
@@ -116,8 +133,8 @@ def get_analytics_service(transactions: TransactionRepo) -> AnalyticsService:
 AnalyticsSvc = Annotated[AnalyticsService, Depends(get_analytics_service)]
 
 
-def get_budget_service(budgets: BudgetRepo, cards: CardRepo) -> BudgetService:
-    return BudgetService(budgets, cards)
+def get_budget_service(db: DbSession, budgets: BudgetRepo, cards: CardRepo) -> BudgetService:
+    return BudgetService(budgets, cards, GoalBudgetRepository(db))
 
 
 def get_card_service(cards: CardRepo, budgets: BudgetRepo) -> CardService:

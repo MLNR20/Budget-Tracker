@@ -1,12 +1,16 @@
 from decimal import Decimal
 from typing import Sequence
 
+from sqlalchemy import func, select
+
 from entities.card import Card
 from repositories.base import BaseRepository
 
 
 class CardRepository(BaseRepository[Card]):
     model = Card
+    sortable = {"name": Card.name, "amount": Card.amount, "date": Card.date_created}
+    searchable = (Card.name,)
 
     def get_for_user(self, card_id: int, user_id: int) -> Card | None:
         return self.first(id=card_id, user_id=user_id)
@@ -18,6 +22,15 @@ class CardRepository(BaseRepository[Card]):
         if budget_id is not None:
             filters["budget_id"] = budget_id
         return self.list(skip=skip, limit=limit, **filters)
+
+    def allocated_by_budget(self, user_id: int) -> dict[int, Decimal]:
+        """Budget id -> sum of its card amounts, for every budget of the user that has cards."""
+        stmt = (
+            select(Card.budget_id, func.sum(Card.amount))
+            .where(Card.user_id == user_id)
+            .group_by(Card.budget_id)
+        )
+        return dict(self.session.execute(stmt).tuples().all())
 
     def allocated_total(self, budget_id: int, exclude_card_id: int | None = None) -> Decimal:
         """Sum of card amounts already split out of a budget."""

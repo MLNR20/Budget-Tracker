@@ -1,7 +1,14 @@
 from fastapi import APIRouter, Query, status
 
-from dependencies import BudgetSvc, CurrentUser
-from schemas import BudgetCreate, BudgetResponse, BudgetUpdate
+from dependencies import BudgetSvc, CurrentUser, Paging
+from schemas import (
+    BudgetCreate,
+    BudgetOption,
+    BudgetResponse,
+    BudgetUpdate,
+    BudgetWithCards,
+    Page,
+)
 
 router = APIRouter(prefix="/budgets", tags=["budgets"])
 
@@ -19,6 +26,18 @@ def list_budgets(
     limit: int = Query(100, ge=1, le=500),
 ):
     return service.list(current_user.id, skip=skip, limit=limit)
+
+
+@router.get("/paged", response_model=Page[BudgetWithCards])
+def page_budgets(current_user: CurrentUser, service: BudgetSvc, paging: Paging):
+    """Each budget comes with its cards. `sort_by`: name, amount or date."""
+    return service.page(current_user.id, paging)
+
+
+@router.get("/options", response_model=list[BudgetOption])
+def budget_options(current_user: CurrentUser, service: BudgetSvc):
+    """All budgets in brief, for dropdowns."""
+    return service.options(current_user.id)
 
 
 @router.get("/{budget_id}", response_model=BudgetResponse)

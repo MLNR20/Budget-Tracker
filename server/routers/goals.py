@@ -1,6 +1,6 @@
 from fastapi import APIRouter, status
 
-from dependencies import CurrentUser, GoalSvc
+from dependencies import CurrentUser, GoalSvc, Paging
 from schemas.goal import (
     AssignBudget,
     GoalCreate,
@@ -10,6 +10,7 @@ from schemas.goal import (
     GoalResponse,
     GoalUpdate,
 )
+from schemas.pagination import Page
 
 router = APIRouter(prefix="/goals", tags=["goals"])
 
@@ -25,6 +26,14 @@ def create_goal(data: GoalCreate, current_user: CurrentUser, service: GoalSvc):
 def list_goals(current_user: CurrentUser, service: GoalSvc):
     """All goals with their progress summary. Open goals first, soonest deadline first."""
     return service.list(current_user.id)
+
+
+@router.get("/paged", response_model=Page[GoalResponse])
+def page_goals(
+    current_user: CurrentUser, service: GoalSvc, paging: Paging, is_achieved: bool | None = None
+):
+    """`sort_by`: name, target_amount or target_date."""
+    return service.page(current_user.id, paging, is_achieved=is_achieved)
 
 
 @router.get("/{goal_id}", response_model=GoalDetail)

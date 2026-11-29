@@ -1,7 +1,14 @@
 from fastapi import APIRouter, Query, status
 
-from dependencies import CurrentUser, TransactionSvc
-from schemas import TransactionCreate, TransactionResponse
+from dependencies import CurrentUser, Paging, TransactionSvc
+from entities.transaction import TransactionType
+from schemas import (
+    Page,
+    TransactionCreate,
+    TransactionResponse,
+    TransactionSummary,
+    TransactionUpdate,
+)
 
 router = APIRouter(prefix="/transactions", tags=["transactions"])
 
@@ -20,6 +27,34 @@ def list_transactions(
 ):
     """Newest first."""
     return service.list(current_user.id, skip=skip, limit=limit)
+
+
+@router.get("/paged", response_model=Page[TransactionResponse])
+def page_transactions(
+    current_user: CurrentUser,
+    service: TransactionSvc,
+    paging: Paging,
+    type: TransactionType | None = None,
+    category: str | None = Query(None, max_length=50),
+):
+    """Newest first unless `sort_by` is given: date, description, category, type or amount."""
+    return service.page(current_user.id, paging, type=type, category=category)
+
+
+@router.get("/summary", response_model=TransactionSummary)
+def summarize_transactions(current_user: CurrentUser, service: TransactionSvc):
+    """Income, expenses and balance over all transactions."""
+    return service.summary(current_user.id)
+
+
+@router.patch("/{transaction_id}", response_model=TransactionResponse)
+def update_transaction(
+    transaction_id: int,
+    data: TransactionUpdate,
+    current_user: CurrentUser,
+    service: TransactionSvc,
+):
+    return service.update(transaction_id, current_user.id, data)
 
 
 @router.delete("/{transaction_id}", status_code=status.HTTP_204_NO_CONTENT)

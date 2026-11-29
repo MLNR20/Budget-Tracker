@@ -3,6 +3,8 @@ from decimal import Decimal
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from schemas.budget import BudgetResponse
+
 ICON_PATTERN = r"^[a-z0-9-]{1,50}$"
 
 
@@ -31,3 +33,12 @@ class CardResponse(BaseModel):
     date_created: datetime
     date_updated: datetime
     is_active: bool
+
+
+class CardWithBudget(CardResponse):
+    budget_name: str
+    budget_amount: Decimal
+
+
+class BudgetWithCards(BudgetResponse):
+    cards: list[CardResponse]

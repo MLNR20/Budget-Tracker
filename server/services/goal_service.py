@@ -14,6 +14,7 @@ from repositories import (
     GoalRepository,
 )
 from schemas.budget import BudgetResponse
+from schemas.pagination import Page, PageParams
 from schemas.goal import (
     GoalCreate,
     GoalDetail,
@@ -26,6 +27,7 @@ from schemas.goal import (
 )
 from services.clock import local_today
 from services.exceptions import BusinessRuleError, NotFoundError
+from services.pagination import paginate
 
 ZERO = Decimal("0.00")
 CENT = Decimal("0.01")
@@ -88,7 +90,21 @@ class GoalService:
     # ---- goals ----
 
     def list(self, user_id: int) -> list[GoalResponse]:
-        goals = self.goals.list_for_user(user_id)
+        return self._responses(self.goals.list_for_user(user_id), user_id)
+
+    def page(
+        self, user_id: int, params: PageParams, is_achieved: bool | None = None
+    ) -> Page[GoalResponse]:
+        return paginate(
+            self.goals,
+            params,
+            lambda rows: self._responses(rows, user_id),
+            user_id=user_id,
+            is_achieved=is_achieved,
+        )
+
+    def _responses(self, goals: Sequence[Goal], user_id: int):
+        """Goals with their computed progress summaries."""
         budgets_by_id = {b.id: b for b in self.budgets.list_for_user(user_id, limit=5000)}
         links = self.links.list_for_user(user_id)
         expenses = self.expenses.list_for_user(user_id)

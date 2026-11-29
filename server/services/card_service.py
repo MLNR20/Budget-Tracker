@@ -4,8 +4,9 @@ from typing import Sequence
 from entities.budget import Budget
 from entities.card import Card
 from repositories import BudgetRepository, CardRepository
-from schemas import CardCreate, CardUpdate
+from schemas import CardCreate, CardResponse, CardUpdate, CardWithBudget, Page, PageParams
 from services.exceptions import BusinessRuleError, NotFoundError
+from services.pagination import paginate
 
 
 class CardService:
@@ -25,6 +26,24 @@ class CardService:
         self, user_id: int, budget_id: int | None = None, skip: int = 0, limit: int = 100
     ) -> Sequence[Card]:
         return self.cards.list_for_user(user_id, budget_id=budget_id, skip=skip, limit=limit)
+
+    def page(
+        self, user_id: int, params: PageParams, budget_id: int | None = None
+    ) -> Page[CardWithBudget]:
+        def with_budget(rows: Sequence[Card]):
+            items = []
+            for card in rows:
+                budget = self.budgets.get(card.budget_id)
+                items.append(
+                    CardWithBudget(
+                        **CardResponse.model_validate(card).model_dump(),
+                        budget_name=budget.name,
+                        budget_amount=budget.current_amount,
+                    )
+                )
+            return items
+
+        return paginate(self.cards, params, with_budget, user_id=user_id, budget_id=budget_id)
 
     def create(self, user_id: int, data: CardCreate) -> Card:
         budget = self.budgets.get_for_user(data.budget_id, user_id)

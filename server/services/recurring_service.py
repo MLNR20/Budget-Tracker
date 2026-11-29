@@ -2,11 +2,13 @@ from datetime import timedelta
 from typing import Sequence
 
 from entities.recurring_transaction import RecurringTransaction
-from entities.transaction import Transaction
+from entities.transaction import Transaction, TransactionType
 from repositories import RecurringTransactionRepository
-from schemas.recurring import RecurringCreate, RecurringUpdate
+from schemas.pagination import Page, PageParams
+from schemas.recurring import RecurringCreate, RecurringResponse, RecurringUpdate
 from services.clock import local_today
 from services.exceptions import BusinessRuleError, NotFoundError
+from services.pagination import paginate
 from services.recurrence import nth_occurrence, occurrence_datetime
 
 # A rule may start at most this far in the past, because creating it backfills every missed date.
@@ -34,6 +36,22 @@ class RecurringTransactionService:
 
     def list(self, user_id: int) -> Sequence[RecurringTransaction]:
         return self.recurring.list_for_user(user_id)
+
+    def page(
+        self,
+        user_id: int,
+        params: PageParams,
+        type: TransactionType | None = None,
+        is_active: bool | None = None,
+    ) -> Page[RecurringResponse]:
+        return paginate(
+            self.recurring,
+            params,
+            lambda rows: [RecurringResponse.model_validate(r) for r in rows],
+            user_id=user_id,
+            type=type,
+            is_active=is_active,
+        )
 
     def create(self, user_id: int, data: RecurringCreate) -> RecurringTransaction:
         if data.start_date < local_today() - timedelta(days=MAX_BACKFILL_DAYS):
