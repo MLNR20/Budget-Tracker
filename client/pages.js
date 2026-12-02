@@ -155,6 +155,13 @@ const transactionPage = createCrudPage($("view-transactions"), {
 let transactionCount = 0;
 let summaryRequestId = 0;
 
+const statCards = {
+  balance: createStatCard($("stat-cards"), { label: "Balance", icon: "wallet2", tone: "blue" }),
+  income: createStatCard($("stat-cards"), { label: "Income", icon: "arrow-up-circle", tone: "green" }),
+  expenses: createStatCard($("stat-cards"), { label: "Expenses", icon: "arrow-down-circle", tone: "red" }),
+};
+for (const card of Object.values(statCards)) card.set(money(0));
+
 function showTransactionsError(message) {
   $("transactions-error").textContent = message;
   $("transactions-error").classList.toggle("hidden", !message);
@@ -222,10 +229,9 @@ async function loadSummary() {
     const summary = await Services.transactions.summary();
     if (requestId !== summaryRequestId) return;
     transactionCount = summary.count;
-    $("income").textContent = money(summary.income);
-    $("expenses").textContent = money(summary.expenses);
-    $("balance").textContent = money(summary.balance);
-    $("balance").classList.toggle("text-red-600", Number(summary.balance) < 0);
+    statCards.income.set(money(summary.income));
+    statCards.expenses.set(money(summary.expenses));
+    statCards.balance.set(money(summary.balance), { alert: Number(summary.balance) < 0 });
     transactionPage.table.setOptions("category", [
       ...categoryFilter.options,
       ...summary.categories,
@@ -1117,7 +1123,7 @@ function resetPages() {
   $("dashboard-cards").replaceChildren();
   summaryRequestId += 1;
   transactionCount = 0;
-  for (const id of ["balance", "income", "expenses"]) $(id).textContent = money(0);
+  for (const card of Object.values(statCards)) card.set(money(0));
   showTransactionsError("");
   goalsState = freshGoalsState();
   $("goal-detail").replaceChildren();

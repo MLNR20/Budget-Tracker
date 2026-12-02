@@ -6,6 +6,18 @@ const VIEW_KEY = "budget-tracker-view";
 const CARD_ICONS = [
   "wallet2", "cart", "house", "car-front", "lightning-charge", "cup-hot", "heart-pulse",
   "controller", "airplane", "mortarboard", "gift", "phone", "bag", "piggy-bank",
+  // food
+  "basket", "egg-fried", "cup-straw", "shop",
+  // home and bills
+  "droplet", "building", "key", "tools", "wifi", "tv", "receipt",
+  // getting around
+  "fuel-pump", "bus-front", "train-front", "bicycle", "suitcase2",
+  // health and personal care
+  "hospital", "capsule", "heart", "scissors", "shield-check",
+  // fun and learning
+  "film", "book", "palette", "camera", "balloon", "trophy", "tree", "laptop", "umbrella",
+  // money and work
+  "briefcase", "cash-coin", "cash-stack", "credit-card", "bank", "graph-up-arrow", "tag",
 ];
 const DEFAULT_ICON = CARD_ICONS[0];
 const safeIcon = (icon) => (CARD_ICONS.includes(icon) ? icon : DEFAULT_ICON);

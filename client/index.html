@@ -156,7 +156,7 @@
           </button>
           <button type="button" data-view="cards" title="Cards"
             class="nav-item flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium group-data-[collapsed=true]:justify-center">
-            <i class="bi bi-grid text-base"></i>
+            <i class="bi bi-credit-card text-base"></i>
             <span class="group-data-[collapsed=true]:hidden">Cards</span>
           </button>
           <button type="button" data-view="recurring" title="Recurring"
@@ -201,20 +201,8 @@
           <section id="view-dashboard" class="hidden p-2">
             <h2 class="mb-4 text-2xl font-semibold">Dashboard</h2>
 
-            <div class="mb-6 grid gap-4 md:grid-cols-3">
-              <div class="panel">
-                <p class="mb-1 text-sm text-slate-500">Balance</p>
-                <h3 id="balance" class="text-2xl font-semibold">$0.00</h3>
-              </div>
-              <div class="panel">
-                <p class="mb-1 text-sm text-slate-500"><i class="bi bi-arrow-up-circle mr-1 text-emerald-600"></i>Income</p>
-                <h3 id="income" class="text-2xl font-semibold text-emerald-600">$0.00</h3>
-              </div>
-              <div class="panel">
-                <p class="mb-1 text-sm text-slate-500"><i class="bi bi-arrow-down-circle mr-1 text-red-600"></i>Expenses</p>
-                <h3 id="expenses" class="text-2xl font-semibold text-red-600">$0.00</h3>
-              </div>
-            </div>
+            <!-- Balance, income and expenses: stat cards added by pages.js -->
+            <div id="stat-cards" class="mb-6 grid gap-4 md:grid-cols-3"></div>
 
             <!-- Cards (slices of your budgets) -->
             <section class="panel mb-6">
