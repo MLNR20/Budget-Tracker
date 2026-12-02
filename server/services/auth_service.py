@@ -140,6 +140,18 @@ class AuthService:
         # A password reset means "sign out everywhere": kill every refresh token.
         self.tokens.revoke_all_for_user(user.id)
 
+    def change_password(self, user: User, current_password: str, new_password: str) -> None:
+        """For a signed-in user who knows their current password (see reset_password otherwise)."""
+        if not verify_password(current_password, user.hashed_password):
+            # A rule error (422), not an authentication error: a 401 would make the client think
+            # its session had expired and sign the user out.
+            raise BusinessRuleError("Your current password is incorrect.")
+        if current_password == new_password:
+            raise BusinessRuleError("Choose a password different from your current one.")
+        self.users.update(user, {"hashed_password": hash_password(new_password)})
+        # Like a reset: sign out everywhere, so a stolen session can't outlive the change.
+        self.tokens.revoke_all_for_user(user.id)
+
     # ---- helpers ----
 
     def _new_refresh_token(self, user: User) -> tuple[str, RefreshToken]:

@@ -326,6 +326,7 @@ function showView(name) {
   });
   if (name === "budgets") loadBudgets();
   if (name === "transactions") transactionPage.load();
+  if (name === "profile") loadProfile();
   if (name === "dashboard") {
     loadDashboard();
     // Opening the dashboard also creates anything that has come due; refresh if it did.
@@ -357,7 +358,7 @@ async function enterApp() {
   $("app-view").classList.remove("hidden");
   const view = localStorage.getItem(VIEW_KEY);
   showView(
-    ["dashboard", "transactions", "cards", "recurring", "goals", "budgets"].includes(view) ? view : "dashboard"
+    ["dashboard", "transactions", "cards", "recurring", "goals", "budgets", "profile"].includes(view) ? view : "dashboard"
   );
 }
 

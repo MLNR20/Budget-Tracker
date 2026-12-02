@@ -8,6 +8,7 @@ from schemas.transaction import (
     TransactionUpdate,
 )
 from schemas.user import (
+    ChangePasswordRequest,
     ForgotPasswordRequest,
     Message,
     ResetPasswordRequest,
@@ -27,6 +28,7 @@ __all__ = [
     "CardResponse",
     "CardUpdate",
     "CardWithBudget",
+    "ChangePasswordRequest",
     "ForgotPasswordRequest",
     "Message",
     "Page",

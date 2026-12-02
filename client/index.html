@@ -176,7 +176,12 @@
           </button>
         </nav>
 
-        <div class="border-t border-slate-200 p-2">
+        <div class="space-y-1 border-t border-slate-200 p-2">
+          <button type="button" data-view="profile" title="Profile"
+            class="nav-item flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium group-data-[collapsed=true]:justify-center">
+            <i class="bi bi-person text-base"></i>
+            <span class="group-data-[collapsed=true]:hidden">Profile</span>
+          </button>
           <button id="logout" type="button" title="Log out"
             class="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-red-600 hover:bg-red-50 group-data-[collapsed=true]:justify-center">
             <i class="bi bi-box-arrow-left text-base"></i>
@@ -188,10 +193,11 @@
       <!-- Right side: top navbar, then the scrolling page content -->
       <div class="flex min-w-0 flex-1 flex-col">
         <header class="flex h-14 shrink-0 items-center justify-end border-b border-slate-200 bg-white px-6">
-          <div class="flex min-w-0 items-center gap-2 text-sm font-medium text-slate-700">
+          <button id="open-profile" type="button" title="Your profile"
+            class="flex min-w-0 items-center gap-2 rounded-lg px-2 py-1 text-sm font-medium text-slate-700 transition hover:bg-slate-100">
             <i class="bi bi-person-circle text-lg text-slate-400"></i>
             <span id="user-name" class="truncate"></span>
-          </div>
+          </button>
         </header>
 
       <main class="flex-1 overflow-y-auto">
@@ -291,6 +297,7 @@
           <section id="view-cards" class="hidden"></section>
           <section id="view-recurring" class="hidden"></section>
           <section id="view-budgets" class="hidden"></section>
+          <section id="view-profile" class="hidden"></section>
 
           <!-- Goals: the list uses the same template; one goal has its own detail view -->
           <section id="view-goals" class="hidden">

@@ -36,7 +36,7 @@ function fillSelect(select, options) {
  *   formClass, layout,          // classes for the <form> and for its field grid
  *   inlineActions,              // put the buttons in the grid, next to the fields
  *   fields: [{
- *     name, label, type,        // text | number | date | select | textarea | icons
+ *     name, label, type,        // text | email | password | number | date | select | textarea | icons
  *     options,                  // select and icons
  *     value,                    // default value, or a function returning it
  *     disabled,
@@ -108,7 +108,7 @@ function createDynamicForm(host, config) {
       input = element("input", { id, type, className: "input" });
     }
 
-    for (const attribute of ["placeholder", "min", "max", "step", "maxLength"]) {
+    for (const attribute of ["placeholder", "min", "max", "step", "maxLength", "autocomplete"]) {
       if (field[attribute] !== undefined && type !== "icons" && type !== "select") {
         input.setAttribute(attribute.toLowerCase(), field[attribute]);
       }
@@ -128,7 +128,7 @@ function createDynamicForm(host, config) {
 
   function read({ field, input }) {
     if (field.type === "icons") return input.querySelector("input:checked")?.value || "";
-    return input.value.trim();
+    return field.type === "password" ? input.value : input.value.trim(); // spaces can be part of a password
   }
 
   function write({ field, input }, value) {

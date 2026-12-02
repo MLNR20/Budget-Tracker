@@ -1,8 +1,8 @@
 from fastapi import APIRouter, HTTPException, status
 
-from dependencies import CurrentUser, UserRepo
+from dependencies import AuthSvc, CurrentUser, UserRepo
 from entities.user import User
-from schemas import UserCreate, UserResponse, UserUpdate
+from schemas import ChangePasswordRequest, UserCreate, UserResponse, UserUpdate
 from security import hash_password
 
 router = APIRouter(prefix="/users", tags=["users"])
@@ -41,6 +41,12 @@ def update_me(data: UserUpdate, current_user: CurrentUser, users: UserRepo):
         values["hashed_password"] = hash_password(values.pop("password"))
 
     return users.update(current_user, values)
+
+
+@router.post("/me/password", status_code=status.HTTP_204_NO_CONTENT)
+def change_password(data: ChangePasswordRequest, current_user: CurrentUser, auth: AuthSvc):
+    """Needs the current password. Every session is signed out afterwards, this one included."""
+    auth.change_password(current_user, data.current_password, data.new_password)
 
 
 @router.delete("/me", status_code=status.HTTP_204_NO_CONTENT)

@@ -24,6 +24,12 @@ function resourceService(path) {
 }
 
 const Services = {
+  users: {
+    me: () => api("/users/me"),
+    updateMe: (data) => api("/users/me", { method: "PATCH", json: data }),
+    // Signs out every session when it succeeds.
+    changePassword: (data) => api("/users/me/password", { method: "POST", json: data }),
+  },
   transactions: {
     ...resourceService("/transactions"),
     summary: () => api("/transactions/summary"),
