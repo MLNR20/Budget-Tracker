@@ -1297,7 +1297,6 @@ async function loadProfile() {
   password.setHint("new_password", "At least 8 characters.");
 }
 
-$("open-profile").addEventListener("click", () => showView("profile"));
 
 /* ------------------------------ reset ----------------------------- */
 

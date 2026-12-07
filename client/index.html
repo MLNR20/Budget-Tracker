@@ -26,6 +26,9 @@
       .btn-secondary { @apply rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-100; }
       .btn-icon { @apply rounded-lg border border-slate-300 px-2 py-1 text-slate-500 transition hover:bg-slate-100; }
 
+      /* Sidebar group headings. Sized like Bootstrap's .fs-2; hidden when the sidebar is collapsed. */
+      .nav-label { @apply px-3 pt-3 pb-1 text-[calc(1.325rem+0.9vw)] leading-tight font-medium text-slate-400 min-[1200px]:text-[2rem] group-data-[collapsed=true]:hidden; }
+
       /* DataTables: only its script is loaded, so the look is defined here. */
       .dt-container { @apply text-sm; }
       .dt-layout-row:not(.dt-layout-table) { @apply flex flex-wrap items-center justify-between gap-3; }
@@ -143,45 +146,49 @@
           </button>
         </div>
 
-        <nav class="flex-1 space-y-1 p-2">
+        <nav class="min-h-0 flex-1 space-y-1 overflow-y-auto p-2">
+          <p class="nav-label">Overview</p>
           <button type="button" data-view="dashboard" title="Dashboard"
             class="nav-item flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium group-data-[collapsed=true]:justify-center">
             <i class="bi bi-speedometer2 text-base"></i>
             <span class="group-data-[collapsed=true]:hidden">Dashboard</span>
           </button>
+          <p class="nav-label">Money</p>
           <button type="button" data-view="transactions" title="Transactions"
             class="nav-item flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium group-data-[collapsed=true]:justify-center">
             <i class="bi bi-receipt text-base"></i>
             <span class="group-data-[collapsed=true]:hidden">Transactions</span>
-          </button>
-          <button type="button" data-view="cards" title="Cards"
-            class="nav-item flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium group-data-[collapsed=true]:justify-center">
-            <i class="bi bi-credit-card text-base"></i>
-            <span class="group-data-[collapsed=true]:hidden">Cards</span>
           </button>
           <button type="button" data-view="recurring" title="Recurring"
             class="nav-item flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium group-data-[collapsed=true]:justify-center">
             <i class="bi bi-arrow-repeat text-base"></i>
             <span class="group-data-[collapsed=true]:hidden">Recurring</span>
           </button>
-          <button type="button" data-view="goals" title="Goals"
-            class="nav-item flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium group-data-[collapsed=true]:justify-center">
-            <i class="bi bi-bullseye text-base"></i>
-            <span class="group-data-[collapsed=true]:hidden">Goals</span>
-          </button>
+          <p class="nav-label">Planning</p>
           <button type="button" data-view="budgets" title="Budgets"
             class="nav-item flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium group-data-[collapsed=true]:justify-center">
             <i class="bi bi-piggy-bank text-base"></i>
             <span class="group-data-[collapsed=true]:hidden">Budgets</span>
           </button>
+          <button type="button" data-view="cards" title="Cards"
+            class="nav-item flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium group-data-[collapsed=true]:justify-center">
+            <i class="bi bi-credit-card text-base"></i>
+            <span class="group-data-[collapsed=true]:hidden">Cards</span>
+          </button>
+          <button type="button" data-view="goals" title="Goals"
+            class="nav-item flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium group-data-[collapsed=true]:justify-center">
+            <i class="bi bi-bullseye text-base"></i>
+            <span class="group-data-[collapsed=true]:hidden">Goals</span>
+          </button>
+          <p class="nav-label">Account</p>
+          <button type="button" data-view="profile" title="Your profile"
+            class="nav-item flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium group-data-[collapsed=true]:justify-center">
+            <i class="bi bi-person-circle text-base"></i>
+            <span id="user-name" class="truncate group-data-[collapsed=true]:hidden">Profile</span>
+          </button>
         </nav>
 
-        <div class="space-y-1 border-t border-slate-200 p-2">
-          <button type="button" data-view="profile" title="Profile"
-            class="nav-item flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium group-data-[collapsed=true]:justify-center">
-            <i class="bi bi-person text-base"></i>
-            <span class="group-data-[collapsed=true]:hidden">Profile</span>
-          </button>
+        <div class="border-t border-slate-200 p-2">
           <button id="logout" type="button" title="Log out"
             class="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-red-600 hover:bg-red-50 group-data-[collapsed=true]:justify-center">
             <i class="bi bi-box-arrow-left text-base"></i>
@@ -190,16 +197,8 @@
         </div>
       </aside>
 
-      <!-- Right side: top navbar, then the scrolling page content -->
+      <!-- Right side: the scrolling page content -->
       <div class="flex min-w-0 flex-1 flex-col">
-        <header class="flex h-14 shrink-0 items-center justify-end border-b border-slate-200 bg-white px-6">
-          <button id="open-profile" type="button" title="Your profile"
-            class="flex min-w-0 items-center gap-2 rounded-lg px-2 py-1 text-sm font-medium text-slate-700 transition hover:bg-slate-100">
-            <i class="bi bi-person-circle text-lg text-slate-400"></i>
-            <span id="user-name" class="truncate"></span>
-          </button>
-        </header>
-
       <main class="flex-1 overflow-y-auto">
         <div class="mx-auto max-w-6xl px-4 py-6">
 
