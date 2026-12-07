@@ -76,7 +76,7 @@ function refreshSession() {
 }
 
 async function api(path, opts = {}, retried = false) {
-  const { method = "GET", json, form, auth = true } = opts;
+  const { method = "GET", json, form, auth = true, blob = false } = opts;
   const headers = {};
   let body;
   if (json !== undefined) {
@@ -103,6 +103,7 @@ async function api(path, opts = {}, retried = false) {
     throw new Error("Unauthorized");
   }
   if (res.status === 204) return null;
+  if (blob && res.ok) return res.blob(); // a file download; errors are still JSON
 
   const data = await res.json().catch(() => null);
   if (!res.ok) throw new Error(errorMessage(data && data.detail));

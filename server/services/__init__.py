@@ -8,6 +8,7 @@ from services.exceptions import (
     NotFoundError,
     ServiceError,
 )
+from services.expense_report_service import ExpenseReportService
 from services.goal_service import GoalService
 from services.recurring_service import RecurringTransactionService
 from services.transaction_service import TransactionService
@@ -19,6 +20,7 @@ __all__ = [
     "BudgetService",
     "BusinessRuleError",
     "CardService",
+    "ExpenseReportService",
     "GoalService",
     "NotFoundError",
     "RecurringTransactionService",

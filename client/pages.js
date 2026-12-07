@@ -122,6 +122,61 @@ const categoryFilter = {
 
 const confirmTransactionDelete = (t) => `Delete the transaction "${t.description}"?`;
 
+function saveFile(blob, filename) {
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = filename;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 0);
+}
+
+function openExpenseExport(page) {
+  page.closeForm();
+  page.showError("");
+  page.showInfo("");
+  page.showForm({
+    title: "Export expenses to PDF",
+    submitLabel: "Download PDF",
+    submitIcon: "download",
+    fields: [
+      {
+        name: "report",
+        label: "Report",
+        type: "select",
+        options: [
+          { value: "detailed", label: "Every expense" },
+          { value: "category", label: "Totals by category" },
+        ],
+      },
+      {
+        name: "category",
+        label: "Category",
+        type: "select",
+        options: [{ value: "", label: "All categories" }, ...usedCategories],
+      },
+      { name: "date_from", label: "From", type: "date", optional: true },
+      {
+        name: "date_to",
+        label: "To",
+        type: "date",
+        optional: true,
+        validate: (to, values) =>
+          to && values.date_from && to < values.date_from ? "The end date can't be before the start date." : "",
+      },
+    ],
+    onSubmit: async (values) => {
+      const pdf = await Services.reports.expensesPdf({
+        ...values,
+        // Minutes east of UTC, so the dates match what this user sees.
+        tz_offset_minutes: -new Date().getTimezoneOffset(),
+      });
+      saveFile(pdf, `expenses-${values.report}-${todayIso()}.pdf`);
+      page.closeForm();
+    },
+  });
+}
+
 // The Transactions view.
 const transactionPage = createCrudPage($("view-transactions"), {
   title: "Transactions",
@@ -129,6 +184,9 @@ const transactionPage = createCrudPage($("view-transactions"), {
   addLabel: "New transaction",
   service: Services.transactions,
   showNew: "first", // newest first
+  headerActions: [
+    { label: "Export expenses", icon: "file-earmark-pdf", className: "btn-secondary", onClick: openExpenseExport },
+  ],
   table: {
     columns: Object.values(transactionColumns),
     controls: [searchControl("Search transactions"), TYPE_FILTER, categoryFilter],
@@ -153,6 +211,7 @@ const transactionPage = createCrudPage($("view-transactions"), {
 /* --------------------------- dashboard ---------------------------- */
 
 let transactionCount = 0;
+let usedCategories = []; // for the filter dropdowns
 let summaryRequestId = 0;
 
 const statCards = {
@@ -229,6 +288,7 @@ async function loadSummary() {
     const summary = await Services.transactions.summary();
     if (requestId !== summaryRequestId) return;
     transactionCount = summary.count;
+    usedCategories = summary.categories;
     statCards.income.set(money(summary.income));
     statCards.expenses.set(money(summary.expenses));
     statCards.balance.set(money(summary.balance), { alert: Number(summary.balance) < 0 });

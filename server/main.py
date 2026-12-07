@@ -5,7 +5,17 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from database import init_db
-from routers import analytics, auth, budgets, cards, goals, recurring, transactions, users
+from routers import (
+    analytics,
+    auth,
+    budgets,
+    cards,
+    goals,
+    recurring,
+    reports,
+    transactions,
+    users,
+)
 from services import AuthenticationError, BusinessRuleError, NotFoundError
 
 
@@ -53,6 +63,7 @@ app.include_router(transactions.router)
 app.include_router(recurring.router)
 app.include_router(goals.router)
 app.include_router(analytics.router)
+app.include_router(reports.router)
 
 
 @app.get("/")

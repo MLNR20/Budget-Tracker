@@ -21,6 +21,7 @@ from services import (
     AuthService,
     BudgetService,
     CardService,
+    ExpenseReportService,
     GoalService,
     RecurringTransactionService,
     TransactionService,
@@ -131,6 +132,13 @@ def get_analytics_service(transactions: TransactionRepo) -> AnalyticsService:
 
 
 AnalyticsSvc = Annotated[AnalyticsService, Depends(get_analytics_service)]
+
+
+def get_expense_report_service(transactions: TransactionRepo) -> ExpenseReportService:
+    return ExpenseReportService(transactions)
+
+
+ExpenseReportSvc = Annotated[ExpenseReportService, Depends(get_expense_report_service)]
 
 
 def get_budget_service(db: DbSession, budgets: BudgetRepo, cards: CardRepo) -> BudgetService:

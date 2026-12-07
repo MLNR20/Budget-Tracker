@@ -1,10 +1,11 @@
 from collections import defaultdict
-from datetime import date, datetime, timedelta, timezone
+from datetime import date, timedelta, timezone
 from decimal import Decimal
 
 from entities.transaction import Transaction, TransactionType
 from repositories import TransactionRepository
 from schemas.analytics import AnalyticsResponse, CategoryTotal, GroupBy, TimePoint
+from services.clock import local_date
 from services.exceptions import BusinessRuleError
 
 ZERO = Decimal("0.00")
@@ -37,7 +38,7 @@ class AnalyticsService:
 
         tz = timezone(timedelta(minutes=tz_offset_minutes))
         rows = [
-            (t, self._local_date(t, tz))
+            (t, local_date(t.date_created, tz))
             for t in self.transactions.list_for_analytics(user_id, type=type, category=category)
         ]
         rows = [
@@ -53,13 +54,6 @@ class AnalyticsService:
             over_time=self._over_time(rows, group_by, date_from, date_to),
             categories=self.transactions.categories_for_user(user_id),
         )
-
-    @staticmethod
-    def _local_date(transaction: Transaction, tz: timezone) -> date:
-        created = transaction.date_created
-        if created.tzinfo is None:  # SQLite returns naive datetimes; they were stored as UTC
-            created = created.replace(tzinfo=timezone.utc)
-        return created.astimezone(tz).date()
 
     @staticmethod
     def _by_category(rows: list[tuple[Transaction, date]]) -> list[CategoryTotal]:

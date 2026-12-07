@@ -35,6 +35,10 @@ const Services = {
     summary: () => api("/transactions/summary"),
     clear: () => api("/transactions", { method: "DELETE" }),
   },
+  reports: {
+    // Resolves to the PDF file. query: { report, category, date_from, date_to, tz_offset_minutes }
+    expensesPdf: (query) => api(`/reports/expenses/pdf${toQueryString(query)}`, { blob: true }),
+  },
   budgets: {
     ...resourceService("/budgets"),
     options: () => api("/budgets/options"), // every budget in brief, for dropdowns
