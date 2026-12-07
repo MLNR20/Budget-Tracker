@@ -26,8 +26,8 @@
       .btn-secondary { @apply rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-100; }
       .btn-icon { @apply rounded-lg border border-slate-300 px-2 py-1 text-slate-500 transition hover:bg-slate-100; }
 
-      /* Sidebar group headings. Sized like Bootstrap's .fs-2; hidden when the sidebar is collapsed. */
-      .nav-label { @apply px-3 pt-3 pb-1 text-[calc(1.325rem+0.9vw)] leading-tight font-medium text-slate-400 min-[1200px]:text-[2rem] group-data-[collapsed=true]:hidden; }
+      /* Sidebar group headings (12px); hidden when the sidebar is collapsed. */
+      .nav-label { @apply px-3 pt-3 pb-1 text-xs font-medium text-slate-400 group-data-[collapsed=true]:hidden; }
 
       /* DataTables: only its script is loaded, so the look is defined here. */
       .dt-container { @apply text-sm; }
