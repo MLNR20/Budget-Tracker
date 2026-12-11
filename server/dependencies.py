@@ -11,12 +11,14 @@ from repositories.card_repository import CardRepository
 from repositories.password_reset_token_repository import PasswordResetTokenRepository
 from repositories import GoalBudgetRepository, GoalExpenseRepository, GoalRepository
 from repositories.recurring_transaction_repository import RecurringTransactionRepository
+from repositories import RoleRepository, UserRoleRepository
 from repositories.refresh_token_repository import RefreshTokenRepository
 from repositories.transaction_repository import TransactionRepository
 from repositories.user_repository import UserRepository
 from schemas.pagination import MAX_PAGE_SIZE, PageParams, SortDirection
 from security import decode_access_token
 from services import (
+    AccountService,
     AnalyticsService,
     AuthService,
     BudgetService,
@@ -24,6 +26,7 @@ from services import (
     ExpenseReportService,
     GoalService,
     RecurringTransactionService,
+    RoleService,
     TransactionService,
 )
 
@@ -169,3 +172,28 @@ def get_current_user(token: Annotated[str, Depends(oauth2_scheme)], users: UserR
 
 
 CurrentUser = Annotated[User, Depends(get_current_user)]
+
+
+def get_role_service(db: DbSession) -> RoleService:
+    return RoleService(RoleRepository(db), UserRoleRepository(db))
+
+
+RoleSvc = Annotated[RoleService, Depends(get_role_service)]
+
+
+def get_account_service(
+    users: UserRepo, tokens: RefreshTokenRepo, roles: RoleSvc
+) -> AccountService:
+    return AccountService(users, tokens, roles)
+
+
+AccountSvc = Annotated[AccountService, Depends(get_account_service)]
+
+
+def require_admin(current_user: CurrentUser, roles: RoleSvc) -> User:
+    if not roles.is_admin(current_user.id):
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Administrators only")
+    return current_user
+
+
+AdminUser = Annotated[User, Depends(require_admin)]

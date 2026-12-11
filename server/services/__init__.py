@@ -1,3 +1,4 @@
+from services.account_service import AccountService
 from services.analytics_service import AnalyticsService
 from services.auth_service import AuthService, TokenPair
 from services.budget_service import BudgetService
@@ -11,9 +12,11 @@ from services.exceptions import (
 from services.expense_report_service import ExpenseReportService
 from services.goal_service import GoalService
 from services.recurring_service import RecurringTransactionService
+from services.role_service import RoleService
 from services.transaction_service import TransactionService
 
 __all__ = [
+    "AccountService",
     "AnalyticsService",
     "AuthService",
     "AuthenticationError",
@@ -24,6 +27,7 @@ __all__ = [
     "GoalService",
     "NotFoundError",
     "RecurringTransactionService",
+    "RoleService",
     "ServiceError",
     "TokenPair",
     "TransactionService",

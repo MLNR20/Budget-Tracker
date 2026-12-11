@@ -7,7 +7,9 @@ from fastapi.responses import JSONResponse
 from database import SessionLocal, init_db
 from listeners import AuditListener
 from middleware import AuditMiddleware
+from repositories import RoleRepository, UserRoleRepository
 from routers import (
+    accounts,
     analytics,
     auth,
     budgets,
@@ -15,15 +17,18 @@ from routers import (
     goals,
     recurring,
     reports,
+    roles,
     transactions,
     users,
 )
-from services import AuthenticationError, BusinessRuleError, NotFoundError
+from services import AuthenticationError, BusinessRuleError, NotFoundError, RoleService
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     init_db()
+    with SessionLocal() as db:
+        RoleService(RoleRepository(db), UserRoleRepository(db)).ensure_built_in_roles()
     yield
 
 
@@ -69,6 +74,8 @@ app.include_router(recurring.router)
 app.include_router(goals.router)
 app.include_router(analytics.router)
 app.include_router(reports.router)
+app.include_router(roles.router)
+app.include_router(accounts.router)
 
 
 @app.get("/")

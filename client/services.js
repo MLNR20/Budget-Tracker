@@ -26,6 +26,7 @@ function resourceService(path) {
 const Services = {
   users: {
     me: () => api("/users/me"),
+    access: () => api("/users/me/access"), // { is_admin }
     updateMe: (data) => api("/users/me", { method: "PATCH", json: data }),
     // Signs out every session when it succeeds.
     changePassword: (data) => api("/users/me/password", { method: "POST", json: data }),
@@ -44,6 +45,9 @@ const Services = {
     options: () => api("/budgets/options"), // every budget in brief, for dropdowns
   },
   cards: resourceService("/cards"),
+  // Administrators only. `remove` is a soft delete.
+  roles: resourceService("/roles"),
+  accounts: resourceService("/accounts"),
   recurring: resourceService("/recurring"),
   goals: {
     ...resourceService("/goals"),

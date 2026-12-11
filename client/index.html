@@ -180,6 +180,20 @@
             <i class="bi bi-bullseye text-base"></i>
             <span class="group-data-[collapsed=true]:hidden">Goals</span>
           </button>
+          <!-- Shown to administrators only -->
+          <div id="admin-nav" class="hidden space-y-1">
+            <p class="nav-label">Admin</p>
+            <button type="button" data-view="roles" title="Roles"
+              class="nav-item flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium group-data-[collapsed=true]:justify-center">
+              <i class="bi bi-shield-lock text-base"></i>
+              <span class="group-data-[collapsed=true]:hidden">Roles</span>
+            </button>
+            <button type="button" data-view="accounts" title="Accounts"
+              class="nav-item flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium group-data-[collapsed=true]:justify-center">
+              <i class="bi bi-people text-base"></i>
+              <span class="group-data-[collapsed=true]:hidden">Accounts</span>
+            </button>
+          </div>
           <p class="nav-label">Account</p>
           <button type="button" data-view="profile" title="Your profile"
             class="nav-item flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium group-data-[collapsed=true]:justify-center">
@@ -297,6 +311,8 @@
           <section id="view-recurring" class="hidden"></section>
           <section id="view-budgets" class="hidden"></section>
           <section id="view-profile" class="hidden"></section>
+          <section id="view-roles" class="hidden"></section>
+          <section id="view-accounts" class="hidden"></section>
 
           <!-- Goals: the list uses the same template; one goal has its own detail view -->
           <section id="view-goals" class="hidden">

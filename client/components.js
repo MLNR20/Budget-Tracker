@@ -652,6 +652,76 @@ function createDataTable(host, config) {
 }
 
 /* ------------------------------------------------------------------ */
+/* Read-only table: a page header and a data table, with no add/edit   */
+/* ------------------------------------------------------------------ */
+
+/*
+ * createReadOnlyTable(host, {
+ *   title, description,
+ *   fetchPage(query),         // -> { items, total, page }
+ *   columns, controls, pageSizes, emptyText, filteredEmptyText,   // as for createDataTable
+ *   softDelete: { remove(id), confirm(row), visible(row) },       // optional
+ * })
+ * Rows can be searched, sorted and paged, but never added or edited. The only change possible,
+ * and only when `softDelete` is given, is a soft delete: rows with `is_active` false are already
+ * deleted and get no button.
+ */
+function createReadOnlyTable(host, { title, description, softDelete, ...tableConfig }) {
+  host.innerHTML = `
+    <div class="p-4">
+      <section class="panel">
+        <div data-part="header"></div>
+        <p data-part="error" class="mb-4 hidden rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700" role="alert"></p>
+        <div data-part="table"></div>
+      </section>
+    </div>`;
+  const part = (name) => host.querySelector(`[data-part="${name}"]`);
+
+  function showError(message) {
+    part("error").textContent = message;
+    part("error").classList.toggle("hidden", !message);
+  }
+
+  async function remove(row, button) {
+    if (!confirm(softDelete.confirm(row))) return;
+    button.disabled = true;
+    showError("");
+    try {
+      await softDelete.remove(row.id);
+      table.load();
+    } catch (err) {
+      button.disabled = false;
+      if (err.message !== "Unauthorized") showError(err.message);
+    }
+  }
+
+  const table = createDataTable(part("table"), {
+    ...tableConfig,
+    onError: showError,
+    actions: softDelete
+      ? [
+          {
+            name: "delete",
+            label: "Delete",
+            icon: "trash",
+            visible: (row) => row.is_active && (softDelete.visible?.(row) ?? true),
+            onClick: remove,
+          },
+        ]
+      : [],
+  });
+  createPageHeader(part("header"), { title, description });
+
+  return {
+    load: () => table.load(),
+    reset() {
+      showError("");
+      table.reset();
+    },
+  };
+}
+
+/* ------------------------------------------------------------------ */
 /* Stat card: a label and a big value, with an icon tile beside them   */
 /* ------------------------------------------------------------------ */
 

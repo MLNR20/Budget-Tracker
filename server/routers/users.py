@@ -1,8 +1,9 @@
 from fastapi import APIRouter, HTTPException, status
 
-from dependencies import AuthSvc, CurrentUser, UserRepo
+from dependencies import AuthSvc, CurrentUser, RoleSvc, UserRepo
 from entities.user import User
 from schemas import ChangePasswordRequest, UserCreate, UserResponse, UserUpdate
+from schemas.access import Access
 from security import hash_password
 
 router = APIRouter(prefix="/users", tags=["users"])
@@ -25,6 +26,11 @@ def create_user(data: UserCreate, users: UserRepo):
 @router.get("/me", response_model=UserResponse)
 def read_me(current_user: CurrentUser):
     return current_user
+
+
+@router.get("/me/access", response_model=Access)
+def read_my_access(current_user: CurrentUser, roles: RoleSvc):
+    return Access(is_admin=roles.is_admin(current_user.id))
 
 
 @router.patch("/me", response_model=UserResponse)

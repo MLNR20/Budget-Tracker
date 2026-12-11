@@ -1298,6 +1298,60 @@ async function loadProfile() {
 }
 
 
+/* ------------------------ roles and accounts ---------------------- */
+
+// Administrators only (the API enforces it). Read-only, apart from soft delete.
+
+const createdColumn = {
+  label: "Created",
+  sortKey: "date",
+  render: (row) => `<span class="whitespace-nowrap text-slate-500">${new Date(row.date_created).toLocaleDateString()}</span>`,
+};
+const statusColumn = {
+  label: "Status",
+  render: (row) => (row.is_active ? badge("Active", "green") : badge("Deleted", "gray")),
+};
+const fullNameOf = (user) => `${user.first_name} ${user.last_name}`;
+
+const rolesPage = createReadOnlyTable($("view-roles"), {
+  title: "Roles",
+  description: "What an account can be. Deleted roles are kept and marked as deleted.",
+  fetchPage: Services.roles.page,
+  columns: [
+    { label: "Role", sortKey: "name", render: (r) => `<span class="font-medium">${escapeHtml(r.name)}</span>` },
+    { label: "Description", render: (r) => escapeHtml(r.description) },
+    createdColumn,
+    statusColumn,
+  ],
+  controls: [searchControl("Search roles")],
+  emptyText: "No roles yet.",
+  softDelete: {
+    remove: Services.roles.remove,
+    visible: (r) => r.name !== "Admin", // the server refuses: nobody could open these pages again
+    confirm: (r) => `Delete the "${r.name}" role?`,
+  },
+});
+
+const accountsPage = createReadOnlyTable($("view-accounts"), {
+  title: "Accounts",
+  description: "Everyone who has signed up. Deleting an account stops it signing in; its data is kept.",
+  fetchPage: Services.accounts.page,
+  columns: [
+    { label: "Name", sortKey: "name", render: (a) => `<span class="font-medium">${escapeHtml(fullNameOf(a))}</span>` },
+    { label: "Email", sortKey: "email", render: (a) => escapeHtml(a.email) },
+    { label: "Role", render: (a) => (a.role ? badge(a.role) : '<span class="text-slate-400">None</span>') },
+    createdColumn,
+    statusColumn,
+  ],
+  controls: [searchControl("Search accounts")],
+  emptyText: "No accounts yet.",
+  softDelete: {
+    remove: Services.accounts.remove,
+    visible: (a) => a.id !== currentUser.id,
+    confirm: (a) => `Delete ${fullNameOf(a)}'s account (${a.email})? They will be signed out.`,
+  },
+});
+
 /* ------------------------------ reset ----------------------------- */
 
 // Called on logout, so the next person to sign in starts clean.
@@ -1306,6 +1360,8 @@ function resetPages() {
     page.reset();
   }
   dashboardTable.reset();
+  rolesPage.reset();
+  accountsPage.reset();
   dashboardCards.reset();
   $("dashboard-cards").replaceChildren();
   summaryRequestId += 1;

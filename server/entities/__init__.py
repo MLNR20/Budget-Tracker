@@ -8,8 +8,10 @@ from entities.goal_expense import GoalExpense
 from entities.password_reset_token import PasswordResetToken
 from entities.recurring_transaction import Frequency, RecurringTransaction
 from entities.refresh_token import RefreshToken
+from entities.role import Role
 from entities.transaction import Transaction, TransactionType
 from entities.user import User
+from entities.user_role import UserRole
 
 __all__ = [
     "AuditLog",
@@ -23,7 +25,9 @@ __all__ = [
     "PasswordResetToken",
     "RecurringTransaction",
     "RefreshToken",
+    "Role",
     "Transaction",
     "TransactionType",
     "User",
+    "UserRole",
 ]

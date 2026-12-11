@@ -8,8 +8,10 @@ from repositories.goal_repository import GoalRepository
 from repositories.password_reset_token_repository import PasswordResetTokenRepository
 from repositories.recurring_transaction_repository import RecurringTransactionRepository
 from repositories.refresh_token_repository import RefreshTokenRepository
+from repositories.role_repository import RoleRepository
 from repositories.transaction_repository import TransactionRepository
 from repositories.user_repository import UserRepository
+from repositories.user_role_repository import UserRoleRepository
 
 __all__ = [
     "AuditLogRepository",
@@ -22,6 +24,8 @@ __all__ = [
     "PasswordResetTokenRepository",
     "RecurringTransactionRepository",
     "RefreshTokenRepository",
+    "RoleRepository",
     "TransactionRepository",
     "UserRepository",
+    "UserRoleRepository",
 ]

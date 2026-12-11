@@ -328,6 +328,8 @@ function showView(name) {
   if (name === "budgets") loadBudgets();
   if (name === "transactions") transactionPage.load();
   if (name === "profile") loadProfile();
+  if (name === "roles") rolesPage.load();
+  if (name === "accounts") accountsPage.load();
   if (name === "dashboard") {
     loadDashboard();
     // Opening the dashboard also creates anything that has come due; refresh if it did.
@@ -348,6 +350,8 @@ document.querySelectorAll("[data-view]").forEach((btn) =>
 async function enterApp() {
   currentUser = await api("/users/me");
   $("user-name").textContent = `${currentUser.first_name} ${currentUser.last_name}`;
+  const { is_admin: isAdmin } = await api("/users/me/access");
+  $("admin-nav").classList.toggle("hidden", !isAdmin); // set both ways: the last user may differ
   await catchUpRecurring(); // create anything that came due since the last visit, before loading
   loadSummary(); // fire and forget: each renders when the API responds
   loadCharts();
@@ -358,9 +362,9 @@ async function enterApp() {
   $("auth-view").classList.add("hidden");
   $("app-view").classList.remove("hidden");
   const view = localStorage.getItem(VIEW_KEY);
-  showView(
-    ["dashboard", "transactions", "cards", "recurring", "goals", "budgets", "profile"].includes(view) ? view : "dashboard"
-  );
+  const views = ["dashboard", "transactions", "cards", "recurring", "goals", "budgets", "profile"];
+  if (isAdmin) views.push("roles", "accounts");
+  showView(views.includes(view) ? view : "dashboard");
 }
 
 /* ------------------------------------------------------------------ */
