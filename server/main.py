@@ -4,7 +4,9 @@ from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
-from database import init_db
+from database import SessionLocal, init_db
+from listeners import AuditListener
+from middleware import AuditMiddleware
 from routers import (
     analytics,
     auth,
@@ -26,6 +28,9 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(title="Budget Tracker API", lifespan=lifespan)
+
+# Record every state-changing request. Added before CORS, so CORS stays the outermost layer.
+app.add_middleware(AuditMiddleware, listener=AuditListener(SessionLocal))
 
 # Allow the client (dev server) to call this API
 app.add_middleware(
