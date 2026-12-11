@@ -1313,10 +1313,22 @@ const statusColumn = {
 };
 const fullNameOf = (user) => `${user.first_name} ${user.last_name}`;
 
+// Downloads the whole list (not just the page on screen) with the table's search and sort.
+async function printList(list, { search, sort_by, sort_dir }) {
+  const pdf = await Services.reports.listPdf(list, {
+    search,
+    sort_by,
+    sort_dir,
+    tz_offset_minutes: -new Date().getTimezoneOffset(),
+  });
+  saveFile(pdf, `${list}-${todayIso()}.pdf`);
+}
+
 const rolesPage = createReadOnlyTable($("view-roles"), {
   title: "Roles",
   description: "What an account can be. Deleted roles are kept and marked as deleted.",
   fetchPage: Services.roles.page,
+  onPrint: (query) => printList("roles", query),
   columns: [
     { label: "Role", sortKey: "name", render: (r) => `<span class="font-medium">${escapeHtml(r.name)}</span>` },
     { label: "Description", render: (r) => escapeHtml(r.description) },
@@ -1336,6 +1348,7 @@ const accountsPage = createReadOnlyTable($("view-accounts"), {
   title: "Accounts",
   description: "Everyone who has signed up. Deleting an account stops it signing in; its data is kept.",
   fetchPage: Services.accounts.page,
+  onPrint: (query) => printList("accounts", query),
   columns: [
     { label: "Name", sortKey: "name", render: (a) => `<span class="font-medium">${escapeHtml(fullNameOf(a))}</span>` },
     { label: "Email", sortKey: "email", render: (a) => escapeHtml(a.email) },

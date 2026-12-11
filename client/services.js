@@ -39,6 +39,8 @@ const Services = {
   reports: {
     // Resolves to the PDF file. query: { report, category, date_from, date_to, tz_offset_minutes }
     expensesPdf: (query) => api(`/reports/expenses/pdf${toQueryString(query)}`, { blob: true }),
+    // list: "accounts" | "roles". query: { search, sort_by, sort_dir, tz_offset_minutes }
+    listPdf: (list, query) => api(`/${list}/pdf${toQueryString(query)}`, { blob: true }),
   },
   budgets: {
     ...resourceService("/budgets"),

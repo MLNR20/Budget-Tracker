@@ -25,6 +25,14 @@ CELL_RIGHT = ParagraphStyle("CellRight", parent=CELL, alignment=TA_RIGHT)
 CELL_HEAD = ParagraphStyle("CellHead", parent=CELL, fontName="Helvetica-Bold")
 CELL_HEAD_RIGHT = ParagraphStyle("CellHeadRight", parent=CELL_HEAD, alignment=TA_RIGHT)
 SUBTITLE = ParagraphStyle("Subtitle", parent=CELL, textColor=colors.HexColor("#64748b"))
+TITLE = _styles["Title"]
+
+# Table looks shared by every PDF: the header row, and the tint of alternate rows.
+HEADER_STYLE = [
+    ("VALIGN", (0, 0), (-1, -1), "TOP"),
+    ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#dbeafe")),
+]
+STRIPES = colors.HexColor("#f8fafc")
 
 # Control characters that would break reportlab's markup parser.
 _CONTROL_CHARS = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f]")
@@ -66,6 +74,13 @@ def text(value: str, style: ParagraphStyle = CELL) -> Paragraph:
     return Paragraph(escape(_CONTROL_CHARS.sub("", value)), style)
 
 
+def page_number(canvas, document) -> None:
+    canvas.saveState()
+    canvas.setFont("Helvetica", 8)
+    canvas.drawRightString(PAGE_WIDTH - MARGIN, MARGIN / 2, f"Page {document.page}")
+    canvas.restoreState()
+
+
 class ExpensePdfReport(ABC):
     """Template for one kind of expense PDF: heading, totals line, body and page numbers."""
 
@@ -95,7 +110,7 @@ class ExpensePdfReport(ABC):
             story += self.body()
         else:
             story.append(text("No expenses match these filters."))
-        document.build(story, onFirstPage=self._footer, onLaterPages=self._footer)
+        document.build(story, onFirstPage=page_number, onLaterPages=page_number)
         return buffer.getvalue()
 
     def table(
@@ -119,9 +134,8 @@ class ExpensePdfReport(ABC):
         table.setStyle(
             TableStyle(
                 [
-                    ("VALIGN", (0, 0), (-1, -1), "TOP"),
-                    ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#dbeafe")),
-                    ("ROWBACKGROUNDS", (0, 1), (-1, -2), [colors.white, colors.HexColor("#f8fafc")]),
+                    *HEADER_STYLE,
+                    ("ROWBACKGROUNDS", (0, 1), (-1, -2), [colors.white, STRIPES]),
                     ("LINEABOVE", (0, -1), (-1, -1), 1, colors.HexColor("#2563eb")),
                 ]
             )
@@ -141,17 +155,10 @@ class ExpensePdfReport(ABC):
         count = len(data.expenses)
         summary = f"{count} expense{'' if count == 1 else 's'}, {money(data.total)} in total"
         return [
-            text(self.title, _styles["Title"]),
+            text(self.title, TITLE),
             text(f"{data.owner_name} | Generated {day(data.generated_on)}", SUBTITLE),
             text(f"{period} | {data.category or 'All categories'}", SUBTITLE),
             Spacer(1, 4 * mm),
             text(summary, CELL_HEAD),
             Spacer(1, 4 * mm),
         ]
-
-    @staticmethod
-    def _footer(canvas, document) -> None:
-        canvas.saveState()
-        canvas.setFont("Helvetica", 8)
-        canvas.drawRightString(PAGE_WIDTH - MARGIN, MARGIN / 2, f"Page {document.page}")
-        canvas.restoreState()

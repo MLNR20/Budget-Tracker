@@ -632,6 +632,8 @@ function createDataTable(host, config) {
       table.draw();
     },
     query: () => ({ ...filters }),
+    // Everything last asked of the server: page, search, sort and filters.
+    lastQuery: () => ({ ...query }),
     setOptions(name, list) {
       options.set(name, list);
       const select = host.querySelector(`select[data-filter="${name}"]`);
@@ -661,12 +663,13 @@ function createDataTable(host, config) {
  *   fetchPage(query),         // -> { items, total, page }
  *   columns, controls, pageSizes, emptyText, filteredEmptyText,   // as for createDataTable
  *   softDelete: { remove(id), confirm(row), visible(row) },       // optional
+ *   onPrint(query),           // optional: adds "Print PDF"; gets the table's search and sort
  * })
  * Rows can be searched, sorted and paged, but never added or edited. The only change possible,
  * and only when `softDelete` is given, is a soft delete: rows with `is_active` false are already
  * deleted and get no button.
  */
-function createReadOnlyTable(host, { title, description, softDelete, ...tableConfig }) {
+function createReadOnlyTable(host, { title, description, softDelete, onPrint, ...tableConfig }) {
   host.innerHTML = `
     <div class="p-4">
       <section class="panel">
@@ -710,7 +713,26 @@ function createReadOnlyTable(host, { title, description, softDelete, ...tableCon
         ]
       : [],
   });
-  createPageHeader(part("header"), { title, description });
+  const header = createPageHeader(part("header"), { title, description });
+
+  if (onPrint) {
+    const button = header.addButton({
+      label: "Print PDF",
+      icon: "printer",
+      className: "btn-secondary",
+      onClick: async () => {
+        button.disabled = true; // one file per click
+        showError("");
+        try {
+          await onPrint(table.lastQuery());
+        } catch (err) {
+          if (err.message !== "Unauthorized") showError(err.message);
+        } finally {
+          button.disabled = false;
+        }
+      },
+    });
+  }
 
   return {
     load: () => table.load(),
