@@ -8,6 +8,7 @@ machine:
 import json
 import os
 import secrets
+import socket
 import subprocess
 import sys
 import tempfile
@@ -18,7 +19,9 @@ import urllib.request
 from pathlib import Path
 
 SERVER = Path(__file__).resolve().parent.parent / "server"
-PORT = 8010
+with socket.socket() as probe:  # a free port: another program may be using any fixed one
+    probe.bind(("127.0.0.1", 0))
+    PORT = probe.getsockname()[1]
 BASE = f"http://127.0.0.1:{PORT}"
 
 DB = os.environ.get("SMOKE_DATABASE_URL", "")
@@ -82,8 +85,13 @@ def run_checks():
     status, _, body = call("GET", "/health")
     check("health", status == 200, body)
     for path in ("/", "/app.js", "/components.js", "/pages.js", "/services.js"):
-        status, _, body = call("GET", path)
+        status, head, body = call("GET", path)
         check(f"client file {path}", status == 200 and len(body) > 500, status)
+        # Browsers must ask for a newer copy each time, and get an empty 304 when there is none.
+        again, repeat, _ = call("GET", path, headers={"If-None-Match": head.get("etag", "")})
+        check(f"client file {path} is revalidated",
+              head.get("cache-control") == repeat.get("cache-control") == "no-cache" and again == 304,
+              (head.get("cache-control"), again))
     for path in ("/.env", "/../server/config.py", "/%2e%2e/server/config.py", "/server/config.py"):
         status, _, _ = call("GET", path)
         check(f"server files not served {path}", status == 404, status)

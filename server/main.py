@@ -101,7 +101,20 @@ def health():
     return {"status": "ok"}
 
 
+class ClientFiles(StaticFiles):
+    """The client's files keep their names between releases, so browsers must ask every time.
+
+    Without this they may reuse an old script after a deploy. An unchanged file still costs no
+    download: the ETag gets an empty 304 back.
+    """
+
+    def file_response(self, *args, **kwargs):
+        response = super().file_response(*args, **kwargs)
+        response.headers["Cache-Control"] = "no-cache"
+        return response
+
+
 # Serve the client from the same origin as the API. Mounted last, so every API route wins over it.
 _CLIENT_DIR = Path(__file__).resolve().parent.parent / "client"
 if _CLIENT_DIR.is_dir():
-    app.mount("/", StaticFiles(directory=_CLIENT_DIR, html=True), name="client")
+    app.mount("/", ClientFiles(directory=_CLIENT_DIR, html=True), name="client")
