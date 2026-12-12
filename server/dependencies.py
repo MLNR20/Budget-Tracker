@@ -1,9 +1,13 @@
+import ipaddress
+import logging
+from functools import cache
 from typing import Annotated
 
-from fastapi import Depends, HTTPException, Query, status
+from fastapi import Depends, HTTPException, Query, Request, status
 from fastapi.security import OAuth2PasswordBearer
 from sqlalchemy.orm import Session
 
+from config import CLIENT_IP_HEADER
 from database import get_db
 from entities.user import User
 from repositories.budget_repository import BudgetRepository
@@ -33,6 +37,41 @@ from services import (
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="auth/login")
 
 DbSession = Annotated[Session, Depends(get_db)]
+
+
+@cache
+def _warn_header_missing() -> None:  # cached, so it is logged once
+    logging.getLogger("uvicorn.error").warning(
+        "%s is missing from a request; rate limiting by X-Forwarded-For instead.", CLIENT_IP_HEADER
+    )
+
+
+def get_client_ip(request: Request) -> str:
+    """The visitor's address, for rate limiting.
+
+    `request.client` isn't used first: behind a proxy uvicorn fills it from the FIRST
+    X-Forwarded-For entry, which is whatever the visitor chose to send. The LAST entry is the one
+    the nearest proxy added.
+    """
+    preferred = request.headers.get(CLIENT_IP_HEADER) if CLIENT_IP_HEADER else None
+    if CLIENT_IP_HEADER and not preferred:
+        _warn_header_missing()
+    forwarded = ",".join(request.headers.getlist("x-forwarded-for")).rsplit(",", 1)[-1]
+    peer = request.client.host if request.client else None
+
+    for value in (preferred, forwarded, peer):
+        try:
+            address = ipaddress.ip_address((value or "").strip())
+        except ValueError:
+            continue
+        # One IPv6 subscriber usually holds a whole /64, so count the block, not the address.
+        if address.version == 6:
+            return str(ipaddress.ip_network((address, 64), strict=False))
+        return str(address)
+    return "unknown"
+
+
+ClientIp = Annotated[str, Depends(get_client_ip)]
 
 
 def get_page_params(

@@ -6,10 +6,18 @@ from fastapi.security import OAuth2PasswordRequestForm
 
 from config import COOKIE_SECURE, REFRESH_TOKEN_EXPIRE_DAYS
 from database import SessionLocal
-from dependencies import AuthSvc
+from dependencies import AuthSvc, ClientIp
 from repositories import PasswordResetTokenRepository, RefreshTokenRepository, UserRepository
 from schemas import ForgotPasswordRequest, Message, ResetPasswordRequest, Token
 from services import AuthenticationError, AuthService, TokenPair
+from services.rate_limiter import (
+    FORGOT_BY_EMAIL,
+    FORGOT_BY_IP,
+    LOGIN_BY_EMAIL,
+    LOGIN_BY_IP,
+    RESET_BY_IP,
+    limiter,
+)
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
@@ -34,13 +42,20 @@ def _token_body(pair: TokenPair) -> Token:
 
 @router.post("/login", response_model=Token)
 def login(
-    form: Annotated[OAuth2PasswordRequestForm, Depends()], response: Response, service: AuthSvc
+    form: Annotated[OAuth2PasswordRequestForm, Depends()],
+    response: Response,
+    service: AuthSvc,
+    ip: ClientIp,
 ):
     """OAuth2 password flow: form fields `username` (the email) and `password`.
 
     Returns a short-lived access token in the body and sets the refresh token as an HttpOnly cookie.
     """
-    pair = service.login(form.username, form.password)
+    email = form.username.strip().lower()[:254]
+    limiter.acquire((LOGIN_BY_IP, ip), (LOGIN_BY_EMAIL, email))
+    pair = service.login(form.username, form.password)  # a failure raises and stays counted
+    limiter.release(LOGIN_BY_IP, ip)  # not cleared: one good password mustn't reset the address
+    limiter.clear(LOGIN_BY_EMAIL, email)
     _set_refresh_cookie(response, pair.refresh_token)
     return _token_body(pair)
 
@@ -85,19 +100,24 @@ def _send_reset_email_in_background(email: str) -> None:
 
 
 @router.post("/forgot-password", response_model=Message)
-def forgot_password(data: ForgotPasswordRequest, background: BackgroundTasks):
+def forgot_password(data: ForgotPasswordRequest, background: BackgroundTasks, ip: ClientIp):
     """Email a password-reset link.
 
     Always answers the same thing whether or not the account exists, and does the real work after
     responding, so neither the reply nor its timing reveals which emails are registered.
     """
+    # Counted whether or not the account exists, so a 429 says nothing about that either.
+    limiter.acquire((FORGOT_BY_IP, ip), (FORGOT_BY_EMAIL, data.email.lower()))
     background.add_task(_send_reset_email_in_background, data.email)
     return Message(detail="If an account exists for that email, a reset link is on its way.")
 
 
 @router.post("/reset-password", response_model=Message)
-def reset_password(data: ResetPasswordRequest, response: Response, service: AuthSvc):
+def reset_password(
+    data: ResetPasswordRequest, response: Response, service: AuthSvc, ip: ClientIp
+):
     """Set a new password using the token from the emailed link. Signs the user out everywhere."""
+    limiter.acquire((RESET_BY_IP, ip))
     service.reset_password(data.token, data.new_password)
     _clear_refresh_cookie(response)
     return Message(detail="Password updated. You can now log in with your new password.")

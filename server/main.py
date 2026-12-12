@@ -24,7 +24,13 @@ from routers import (
     transactions,
     users,
 )
-from services import AuthenticationError, BusinessRuleError, NotFoundError, RoleService
+from services import (
+    AuthenticationError,
+    BusinessRuleError,
+    NotFoundError,
+    RateLimitError,
+    RoleService,
+)
 
 
 @asynccontextmanager
@@ -55,6 +61,15 @@ async def authentication_handler(_request: Request, exc: AuthenticationError):
         status_code=401,
         content={"detail": exc.message},
         headers={"WWW-Authenticate": "Bearer"},
+    )
+
+
+@app.exception_handler(RateLimitError)
+async def rate_limit_handler(_request: Request, exc: RateLimitError):
+    return JSONResponse(
+        status_code=429,
+        content={"detail": exc.message},
+        headers={"Retry-After": str(exc.retry_after)},
     )
 
 

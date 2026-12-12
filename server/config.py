@@ -65,5 +65,9 @@ SMTP_USER: str = os.environ.get("SMTP_USER", "")
 SMTP_PASSWORD: str = os.environ.get("SMTP_PASSWORD", "")
 SMTP_FROM: str = os.environ.get("SMTP_FROM", "") or SMTP_USER or "no-reply@budget-tracker.local"
 
+# A request header in which the host's edge puts the visitor's address, for rate limiting. Without it
+# the last X-Forwarded-For entry is used.
+CLIENT_IP_HEADER: str = os.environ.get("CLIENT_IP_HEADER", "")
+
 # The refresh token travels in an HttpOnly cookie. Secure (HTTPS only) by default in production.
 COOKIE_SECURE: bool = _bool("COOKIE_SECURE", PRODUCTION)

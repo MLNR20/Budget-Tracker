@@ -16,3 +16,12 @@ class BusinessRuleError(ServiceError):
 
 class AuthenticationError(ServiceError):
     """Bad credentials or an invalid/expired/revoked refresh token (HTTP 401)."""
+
+
+class RateLimitError(ServiceError):
+    """Too many attempts in a short time (HTTP 429)."""
+
+    def __init__(self, retry_after: int):
+        minutes = -(-retry_after // 60)
+        super().__init__(f"Too many attempts. Try again in {minutes} minute{'s' if minutes != 1 else ''}.")
+        self.retry_after = retry_after

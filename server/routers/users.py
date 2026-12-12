@@ -1,16 +1,18 @@
 from fastapi import APIRouter, HTTPException, status
 
-from dependencies import AuthSvc, CurrentUser, RoleSvc, UserRepo
+from dependencies import AuthSvc, ClientIp, CurrentUser, RoleSvc, UserRepo
 from entities.user import User
 from schemas import ChangePasswordRequest, UserCreate, UserResponse, UserUpdate
 from schemas.access import Access
 from security import hash_password
+from services.rate_limiter import REGISTER_BY_IP, limiter
 
 router = APIRouter(prefix="/users", tags=["users"])
 
 
 @router.post("", response_model=UserResponse, status_code=status.HTTP_201_CREATED)
-def create_user(data: UserCreate, users: UserRepo):
+def create_user(data: UserCreate, users: UserRepo, ip: ClientIp):
+    limiter.acquire((REGISTER_BY_IP, ip))
     email = data.email.lower()
     if users.get_by_email(email):
         raise HTTPException(status.HTTP_409_CONFLICT, "Email already registered")

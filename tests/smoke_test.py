@@ -27,13 +27,15 @@ if urllib.parse.urlsplit(DB).hostname not in ("127.0.0.1", "localhost"):
 
 # Set (even when empty) so nothing is filled in from a developer's server/.env.
 UNSET = {name: "" for name in ("DATABASE_URL", "SECRET_KEY", "FRONTEND_URL", "RENDER_EXTERNAL_URL",
-                               "SMTP_HOST", "CORS_ORIGINS", "COOKIE_SECURE")}
+                               "SMTP_HOST", "CORS_ORIGINS", "COOKIE_SECURE",
+                               "CLIENT_IP_HEADER")}
 CLEAN = {**os.environ, "PYTHONDONTWRITEBYTECODE": "1"}
 for name in UNSET:
     CLEAN.pop(name, None)
 PRODUCTION = {**CLEAN, **{k: v for k, v in UNSET.items() if k != "COOKIE_SECURE"}, "APP_ENV": "production",
               "DATABASE_URL": DB, "SECRET_KEY": secrets.token_urlsafe(48),
-              "RENDER_EXTERNAL_URL": "https://example.onrender.com"}
+              "RENDER_EXTERNAL_URL": "https://example.onrender.com",
+              "CLIENT_IP_HEADER": "CF-Connecting-IP"}
 
 failures = []
 access = None
@@ -142,6 +144,54 @@ def run_checks():
     post("logout", "/auth/logout", expected=204)
 
 
+def check_rate_limits():
+    """Run last: it deliberately uses up limits. Each block gets its own addresses."""
+
+    def attempt(path, ip, body=None, form=None, forwarded=None, header="CF-Connecting-IP"):
+        headers = {header: ip} if ip else {}
+        if forwarded:
+            headers["X-Forwarded-For"] = forwarded
+        return call("POST", path, body, form=form, headers=headers)
+
+    def login(email, password, ip, **extra):
+        return attempt("/auth/login", ip, form={"username": email, "password": password}, **extra)
+
+    email, password = "limits@example.com", secrets.token_urlsafe(16)
+    account = {"first_name": "Rate", "last_name": "Limit", "email": email, "password": password}
+    check("register for limit checks", attempt("/users", "203.0.113.1", account)[0] == 201)
+
+    codes = [login(email, password, "203.0.113.2")[0] for _ in range(8)]
+    check("successful sign-ins are not limited", codes == [200] * 8, codes)
+
+    codes = [login(email, "wrong-password", "203.0.113.3")[0] for _ in range(5)]
+    check("five failed sign-ins are answered", codes == [401] * 5, codes)
+    status, head, body = login(email, password, "203.0.113.4")
+    check("then the email is limited, from any address",
+          status == 429 and int(head.get("retry-after", 0)) > 0 and "Try again in" in body["detail"], body)
+
+    codes = [login(f"nobody{n}@example.com", "wrong", "203.0.113.5", forwarded=f"198.51.100.{n}")[0]
+             for n in range(21)]
+    check("an address is limited across emails, whatever X-Forwarded-For says",
+          codes == [401] * 20 + [429], codes)
+    check("other addresses can still try", login("someone@example.com", "wrong", "203.0.113.6")[0] == 401)
+
+    # Without the edge's header, the entry the proxy appended counts, not the ones sent before it.
+    codes = [login(f"proxy{n}@example.com", "wrong", None, forwarded=f"198.51.100.{n}, 192.0.2.9")[0]
+             for n in range(21)]
+    check("a made-up first X-Forwarded-For entry doesn't help", codes == [401] * 20 + [429], codes)
+
+    for label, address in (("known", email), ("unknown", "stranger@example.com")):
+        codes = [attempt("/auth/forgot-password", "203.0.113.7", {"email": address})[0] for _ in range(4)]
+        check(f"forgot password is limited for a {label} email", codes == [200] * 3 + [429], codes)
+
+    codes = [attempt("/auth/reset-password", "203.0.113.8",
+                     {"token": "not-a-token", "new_password": "long-enough-1"})[0] for _ in range(11)]
+    check("reset password is limited", codes == [422] * 10 + [429], codes)
+
+    codes = [attempt("/users", "203.0.113.9", account)[0] for _ in range(6)]
+    check("account creation is limited", codes == [409] * 5 + [429], codes)
+
+
 def main():
     refused = subprocess.run([sys.executable, "-c", "import config"], cwd=SERVER, capture_output=True,
                              text=True, env={**CLEAN, **UNSET, "APP_ENV": "production"})
@@ -164,6 +214,7 @@ def main():
                     except OSError:
                         time.sleep(0.5)
                 run_checks()
+                check_rate_limits()
             except Exception as error:
                 check("test run completed", False, repr(error))
             finally:

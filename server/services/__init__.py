@@ -7,6 +7,7 @@ from services.exceptions import (
     AuthenticationError,
     BusinessRuleError,
     NotFoundError,
+    RateLimitError,
     ServiceError,
 )
 from services.expense_report_service import ExpenseReportService
@@ -26,6 +27,7 @@ __all__ = [
     "ExpenseReportService",
     "GoalService",
     "NotFoundError",
+    "RateLimitError",
     "RecurringTransactionService",
     "RoleService",
     "ServiceError",
