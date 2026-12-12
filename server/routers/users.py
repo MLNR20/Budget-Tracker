@@ -2,7 +2,13 @@ from fastapi import APIRouter, HTTPException, status
 
 from dependencies import AuthSvc, ClientIp, CurrentUser, RoleSvc, UserRepo
 from entities.user import User
-from schemas import ChangePasswordRequest, UserCreate, UserResponse, UserUpdate
+from schemas import (
+    ChangePasswordRequest,
+    DeactivateAccountRequest,
+    UserCreate,
+    UserResponse,
+    UserUpdate,
+)
 from schemas.access import Access
 from security import hash_password
 from services.exceptions import BusinessRuleError
@@ -66,6 +72,6 @@ def change_password(data: ChangePasswordRequest, current_user: CurrentUser, auth
 
 
 @router.delete("/me", status_code=status.HTTP_204_NO_CONTENT)
-def deactivate_me(current_user: CurrentUser, users: UserRepo):
-    """Soft delete: the account is kept but can no longer log in or authenticate."""
-    users.update(current_user, {"is_active": False})
+def deactivate_me(data: DeactivateAccountRequest, current_user: CurrentUser, auth: AuthSvc):
+    """Needs the current password. The account is kept, but can no longer sign in."""
+    auth.deactivate(current_user, data.current_password)

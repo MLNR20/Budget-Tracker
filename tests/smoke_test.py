@@ -144,6 +144,17 @@ def run_checks():
     post("logout", "/auth/logout", expected=204)
 
 
+def count_open(table, ended_column, *emails):
+    """Tokens in `table` not yet used or revoked, for the accounts with these emails."""
+    query = ("import sys; from sqlalchemy import text; from database import SessionLocal; "
+             f"print(SessionLocal().scalar(text('select count(*) from {table} t join users u "
+             f"on u.id = t.user_id where t.{ended_column} is null and u.email = any(:emails)'), "
+             "{'emails': sys.argv[1:]}))")
+    result = subprocess.run([sys.executable, "-c", query, *emails], cwd=SERVER, capture_output=True,
+                            text=True, env={**CLEAN, "DATABASE_URL": DB})
+    return result.stdout.strip() or result.stderr[-500:]
+
+
 def check_account_changes():
     """Email and password changes by a signed-in user."""
     global access
@@ -166,13 +177,7 @@ def check_account_changes():
         return call("GET", "/users/me")[2]["email"]
 
     def outstanding_reset_links():
-        query = ("from sqlalchemy import text; from database import SessionLocal; "
-                 "print(SessionLocal().scalar(text(\"select count(*) from password_reset_tokens t "
-                 "join users u on u.id = t.user_id where t.used_at is null "
-                 "and u.email in ('change@example.com', 'changed@example.com')\")))")
-        result = subprocess.run([sys.executable, "-c", query], cwd=SERVER, capture_output=True,
-                                text=True, env={**CLEAN, "DATABASE_URL": DB})
-        return result.stdout.strip() or result.stderr[-500:]
+        return count_open("password_reset_tokens", "used_at", email, new_email)
 
     status, _, body = call("POST", "/users", {"first_name": "Change", "last_name": "Test",
                                               "email": email, "password": password}, headers=visitor)
@@ -205,12 +210,62 @@ def check_account_changes():
     codes = [update(email=email, current_password="wrong-password")[0] for _ in range(3)]
     codes += [set_password("wrong-password", new_password) for _ in range(2)]
     check("five wrong current passwords are answered", codes == [422] * 5, codes)
-    codes = [update(email=email, current_password=password)[0], set_password(password, new_password)]
-    check("then even the right one is limited, on both routes",
-          codes == [429, 429] and current_email() == new_email, codes)
+    codes = [update(email=email, current_password=password)[0], set_password(password, new_password),
+             call("DELETE", "/users/me", {"current_password": password})[0]]
+    check("then even the right one is limited, on all three routes",
+          codes == [429] * 3 and current_email() == new_email, codes)
     status, body = update(last_name="Still")
     check("other details can still be saved while limited", status == 200, body)
     access = None
+
+
+def check_password_change_and_deactivation():
+    global access, cookie
+    access = cookie = None
+    visitor = {"CF-Connecting-IP": "203.0.113.30"}
+    email = "leaving@example.com"
+    password, new_password = secrets.token_urlsafe(16), secrets.token_urlsafe(16)
+
+    def login(password):
+        return call("POST", "/auth/login", form={"username": email, "password": password}, headers=visitor)
+
+    def deactivate(body=None):
+        return call("DELETE", "/users/me", body)[0]
+
+    def reset_links():
+        return count_open("password_reset_tokens", "used_at", email)
+
+    def sessions():
+        return count_open("refresh_tokens", "revoked_at", email)
+
+    status, _, body = call("POST", "/users", {"first_name": "Leaving", "last_name": "Test",
+                                              "email": email, "password": password}, headers=visitor)
+    check("register for deactivation", status == 201, body)
+    access = login(password)[2]["access_token"]
+
+    call("POST", "/auth/forgot-password", {"email": email}, headers=visitor)
+    time.sleep(1)  # the email is handled after the response
+    check("a reset link is outstanding before the password change", reset_links() == "1", reset_links())
+    status, _, body = call("POST", "/users/me/password",
+                           {"current_password": password, "new_password": new_password})
+    check("password changes with the current password", status == 204, body)
+    check("a password change cancels the reset link", reset_links() == "0", reset_links())
+
+    access = login(new_password)[2]["access_token"]
+    login(new_password)  # a second session, e.g. another device
+    check("two sessions are open", sessions() == "2", sessions())
+
+    code = deactivate()
+    check("deactivating needs the current password", code == 422 and login(new_password)[0] == 200, code)
+    code = deactivate({"current_password": password})
+    check("deactivating refuses a wrong password", code == 422 and login(new_password)[0] == 200, code)
+    code = deactivate({"current_password": new_password})
+    check("deactivates with the current password", code == 204, code)
+    check("deactivating revokes every refresh token", sessions() == "0", sessions())
+
+    codes = [call("GET", "/users/me")[0], call("POST", "/auth/refresh")[0], login(new_password)[0]]
+    check("a deactivated account is locked out", codes == [401] * 3, codes)
+    access = cookie = None
 
 
 def check_rate_limits():
@@ -284,6 +339,7 @@ def main():
                         time.sleep(0.5)
                 run_checks()
                 check_account_changes()
+                check_password_change_and_deactivation()
                 check_rate_limits()
             except Exception as error:
                 check("test run completed", False, repr(error))

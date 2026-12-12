@@ -152,7 +152,7 @@ class AuthService:
         limiter.clear(PASSWORD_CHECK_BY_USER, key)
 
     def cancel_reset_links(self, user: User) -> None:
-        """For an email change: links already sent to the old address must stop working."""
+        """After an email or password change, reset links already sent must stop working."""
         self.reset_tokens.mark_all_used_for_user(user.id)
 
     def change_password(self, user: User, current_password: str, new_password: str) -> None:
@@ -161,7 +161,14 @@ class AuthService:
         if current_password == new_password:
             raise BusinessRuleError("Choose a password different from your current one.")
         self.users.update(user, {"hashed_password": hash_password(new_password)})
+        self.cancel_reset_links(user)
         # Like a reset: sign out everywhere, so a stolen session can't outlive the change.
+        self.tokens.revoke_all_for_user(user.id)
+
+    def deactivate(self, user: User, current_password: str) -> None:
+        """Soft delete of a user's own account: it is kept, but can no longer sign in."""
+        self.confirm_password(user, current_password)
+        self.users.update(user, {"is_active": False})
         self.tokens.revoke_all_for_user(user.id)
 
     # ---- helpers ----
