@@ -1,9 +1,12 @@
 from contextlib import asynccontextmanager
+from pathlib import Path
 
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
+from fastapi.staticfiles import StaticFiles
 
+from config import CORS_ORIGINS
 from database import SessionLocal, init_db
 from listeners import AuditListener
 from middleware import AuditMiddleware
@@ -37,10 +40,10 @@ app = FastAPI(title="Budget Tracker API", lifespan=lifespan)
 # Record every state-changing request. Added before CORS, so CORS stays the outermost layer.
 app.add_middleware(AuditMiddleware, listener=AuditListener(SessionLocal))
 
-# Allow the client (dev server) to call this API
+# Allow a client served from elsewhere (such as the dev server) to call this API
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:3000", "http://localhost:5173"],
+    allow_origins=CORS_ORIGINS,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -78,11 +81,12 @@ app.include_router(roles.router)
 app.include_router(accounts.router)
 
 
-@app.get("/")
-def read_root():
-    return {"message": "Budget Tracker API is running"}
-
-
 @app.get("/health")
 def health():
     return {"status": "ok"}
+
+
+# Serve the client from the same origin as the API. Mounted last, so every API route wins over it.
+_CLIENT_DIR = Path(__file__).resolve().parent.parent / "client"
+if _CLIENT_DIR.is_dir():
+    app.mount("/", StaticFiles(directory=_CLIENT_DIR, html=True), name="client")

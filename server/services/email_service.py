@@ -2,7 +2,15 @@ import logging
 import smtplib
 from email.message import EmailMessage
 
-from config import PASSWORD_RESET_EXPIRE_MINUTES, SMTP_FROM, SMTP_HOST, SMTP_PASSWORD, SMTP_PORT, SMTP_USER
+from config import (
+    PASSWORD_RESET_EXPIRE_MINUTES,
+    PRODUCTION,
+    SMTP_FROM,
+    SMTP_HOST,
+    SMTP_PASSWORD,
+    SMTP_PORT,
+    SMTP_USER,
+)
 
 logger = logging.getLogger("uvicorn.error")
 
@@ -10,11 +18,14 @@ logger = logging.getLogger("uvicorn.error")
 def send_password_reset_email(to: str, link: str) -> None:
     """Email a password-reset link.
 
-    With no SMTP_HOST configured nothing is sent: the link is written to the server log instead
-    (local development only). Failures are logged, never raised, so they can't leak whether an
-    account exists.
+    With no SMTP_HOST configured nothing is sent. In development the link is written to the server
+    log instead; in production it isn't, since anyone who reads the log could take over the account.
+    Failures are logged, never raised, so they can't leak whether an account exists.
     """
     if not SMTP_HOST:
+        if PRODUCTION:
+            logger.error("SMTP is not configured: a password reset email was not sent.")
+            return
         logger.warning("SMTP not configured. Password reset link for %s: %s", to, link)
         return
 

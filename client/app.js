@@ -1,4 +1,11 @@
-const API_URL = "http://localhost:8000";
+// In development the client is previewed on :3000 or :5173 and the API runs on :8000. Anywhere else
+// the API serves these files itself, so requests stay on the same origin. Hosting the client
+// separately? Put the API address in the "api-url" meta tag in index.html.
+const API_URL =
+  document.querySelector('meta[name="api-url"]')?.content.replace(/\/+$/, "") ||
+  (["localhost", "127.0.0.1"].includes(location.hostname) && ["3000", "5173"].includes(location.port)
+    ? "http://localhost:8000"
+    : "");
 const SIDEBAR_KEY = "budget-tracker-sidebar-collapsed";
 const VIEW_KEY = "budget-tracker-view";
 

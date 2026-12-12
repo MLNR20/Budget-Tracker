@@ -1,0 +1,6 @@
+.git
+.claude
+server/venv
+**/__pycache__
+**/*.db
+**/.env

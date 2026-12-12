@@ -15,6 +15,21 @@ def _bool(name: str, default: bool) -> bool:
     return default if value is None else value.strip().lower() in ("1", "true", "yes", "on")
 
 
+# APP_ENV=production refuses to start with development fallbacks (checked below).
+PRODUCTION: bool = os.environ.get("APP_ENV", "development").strip().lower() == "production"
+
+# The public address. Render sets RENDER_EXTERNAL_URL itself; FRONTEND_URL overrides it.
+_PUBLIC_URL = os.environ.get("FRONTEND_URL") or os.environ.get("RENDER_EXTERNAL_URL")
+
+if PRODUCTION:
+    _missing = [n for n in ("DATABASE_URL", "SECRET_KEY") if not os.environ.get(n)]
+    if not _PUBLIC_URL:
+        _missing.append("FRONTEND_URL")
+    if _missing:
+        raise RuntimeError(f"APP_ENV=production needs these variables set: {', '.join(_missing)}")
+    if len(os.environ["SECRET_KEY"]) < 32:
+        raise RuntimeError("SECRET_KEY must be at least 32 characters in production")
+
 DATABASE_URL: str = os.environ.get("DATABASE_URL") or _DEFAULT_SQLITE
 
 # Without SECRET_KEY set, a random key is used and every access token is invalidated on restart.
@@ -31,15 +46,24 @@ APP_TIMEZONE: str = os.environ.get("APP_TIMEZONE", "Asia/Manila")
 # Password reset: single-use link, valid for this many minutes.
 PASSWORD_RESET_EXPIRE_MINUTES: int = int(os.environ.get("PASSWORD_RESET_EXPIRE_MINUTES", "30"))
 # Where the front end lives; reset links point here.
-FRONTEND_URL: str = os.environ.get("FRONTEND_URL", "http://localhost:5173").rstrip("/")
+FRONTEND_URL: str = (_PUBLIC_URL or "http://localhost:5173").rstrip("/")
 
-# Outgoing email (for reset links). If SMTP_HOST is empty, emails are NOT sent: the reset link is
-# written to the server log instead, which is only meant for local development.
+# Other origins allowed to call the API, comma-separated. Not needed when the API serves the client.
+CORS_ORIGINS: list[str] = [
+    origin.strip().rstrip("/")
+    for origin in os.environ.get(
+        "CORS_ORIGINS", "" if PRODUCTION else "http://localhost:3000,http://localhost:5173"
+    ).split(",")
+    if origin.strip()
+]
+
+# Outgoing email (for reset links). If SMTP_HOST is empty, emails are NOT sent. In development the
+# reset link is written to the server log instead; in production it is never logged.
 SMTP_HOST: str = os.environ.get("SMTP_HOST", "")
 SMTP_PORT: int = int(os.environ.get("SMTP_PORT", "587"))
 SMTP_USER: str = os.environ.get("SMTP_USER", "")
 SMTP_PASSWORD: str = os.environ.get("SMTP_PASSWORD", "")
 SMTP_FROM: str = os.environ.get("SMTP_FROM", "") or SMTP_USER or "no-reply@budget-tracker.local"
 
-# The refresh token travels in an HttpOnly cookie. Set COOKIE_SECURE=true when served over HTTPS.
-COOKIE_SECURE: bool = _bool("COOKIE_SECURE", False)
+# The refresh token travels in an HttpOnly cookie. Secure (HTTPS only) by default in production.
+COOKIE_SECURE: bool = _bool("COOKIE_SECURE", PRODUCTION)
