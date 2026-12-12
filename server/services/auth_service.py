@@ -23,6 +23,7 @@ from security import (
 )
 from services.email_service import send_password_reset_email
 from services.exceptions import AuthenticationError, BusinessRuleError
+from services.rate_limiter import PASSWORD_CHECK_BY_USER, limiter
 
 # Two requests can race with the same refresh token (e.g. two tabs). A token rotated this recently
 # is simply rejected; replaying one rotated longer ago is treated as theft and kills all sessions.
@@ -140,12 +141,23 @@ class AuthService:
         # A password reset means "sign out everywhere": kill every refresh token.
         self.tokens.revoke_all_for_user(user.id)
 
-    def change_password(self, user: User, current_password: str, new_password: str) -> None:
-        """For a signed-in user who knows their current password (see reset_password otherwise)."""
-        if not verify_password(current_password, user.hashed_password):
+    def confirm_password(self, user: User, password: str) -> None:
+        """Check a signed-in user's password before a sensitive change. Failures are limited."""
+        key = str(user.id)
+        limiter.acquire((PASSWORD_CHECK_BY_USER, key))
+        if not verify_password(password, user.hashed_password):
             # A rule error (422), not an authentication error: a 401 would make the client think
             # its session had expired and sign the user out.
             raise BusinessRuleError("Your current password is incorrect.")
+        limiter.clear(PASSWORD_CHECK_BY_USER, key)
+
+    def cancel_reset_links(self, user: User) -> None:
+        """For an email change: links already sent to the old address must stop working."""
+        self.reset_tokens.mark_all_used_for_user(user.id)
+
+    def change_password(self, user: User, current_password: str, new_password: str) -> None:
+        """For a signed-in user who knows their current password (see reset_password otherwise)."""
+        self.confirm_password(user, current_password)
         if current_password == new_password:
             raise BusinessRuleError("Choose a password different from your current one.")
         self.users.update(user, {"hashed_password": hash_password(new_password)})

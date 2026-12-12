@@ -225,6 +225,12 @@ function createDynamicForm(host, config) {
     setDisabled(name, disabled) {
       fields.get(name).input.disabled = disabled;
     },
+    // A hidden field is also disabled, so it isn't validated. Its value is still in values().
+    setHidden(name, hidden) {
+      const { wrapper, input } = fields.get(name);
+      wrapper.classList.toggle("hidden", hidden);
+      input.disabled = hidden;
+    },
     // Change the wording, e.g. to switch between "add" and "edit".
     setMode({ title = "", submitLabel = "Save", submitIcon = "", cancelLabel = "" }) {
       heading.textContent = title;

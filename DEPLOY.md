@@ -61,7 +61,8 @@ Remove-Item Env:DATABASE_URL
 - Anyone who can reach the site can create an account.
 - Rate limits (`server/services/rate_limiter.py`): 5 failed sign-ins per email and 20 per address in
   15 minutes, 3 reset requests per email and 10 per address in an hour, 10 password resets per
-  address in 15 minutes, 5 new accounts per address in an hour. Counts are lost on restart.
+  address in 15 minutes, 5 new accounts per address in an hour, 5 wrong current passwords per
+  account in 15 minutes (changing the email or password while signed in). Counts are lost on restart.
 - Because sign-ins are limited by email, someone who knows an address can lock it out for 15 minutes.
 - The per-address limits trust the `CF-Connecting-IP` header (`CLIENT_IP_HEADER`). Cloudflare does
   not formally promise to replace one a visitor sends, so test that on the live site. The per-email

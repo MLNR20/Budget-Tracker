@@ -5,6 +5,7 @@ from entities.user import User
 from schemas import ChangePasswordRequest, UserCreate, UserResponse, UserUpdate
 from schemas.access import Access
 from security import hash_password
+from services.exceptions import BusinessRuleError
 from services.rate_limiter import REGISTER_BY_IP, limiter
 
 router = APIRouter(prefix="/users", tags=["users"])
@@ -36,19 +37,26 @@ def read_my_access(current_user: CurrentUser, roles: RoleSvc):
 
 
 @router.patch("/me", response_model=UserResponse)
-def update_me(data: UserUpdate, current_user: CurrentUser, users: UserRepo):
+def update_me(data: UserUpdate, current_user: CurrentUser, users: UserRepo, auth: AuthSvc):
+    """Changing the email needs `current_password`; the password itself has its own route."""
     values = data.model_dump(exclude_unset=True, exclude_none=True)
+    current_password = values.pop("current_password", "")
 
     if "email" in values:
         values["email"] = values["email"].lower()
-        existing = users.get_by_email(values["email"])
-        if existing and existing.id != current_user.id:
+    email_changes = "email" in values and values["email"] != current_user.email.lower()
+    if email_changes:
+        # The email receives password resets, so an access token alone mustn't be able to move it.
+        if not current_password:
+            raise BusinessRuleError("Enter your current password to change your email.")
+        auth.confirm_password(current_user, current_password)
+        if users.get_by_email(values["email"]):
             raise HTTPException(status.HTTP_409_CONFLICT, "Email already registered")
 
-    if "password" in values:
-        values["hashed_password"] = hash_password(values.pop("password"))
-
-    return users.update(current_user, values)
+    user = users.update(current_user, values)
+    if email_changes:
+        auth.cancel_reset_links(user)
+    return user
 
 
 @router.post("/me/password", status_code=status.HTTP_204_NO_CONTENT)

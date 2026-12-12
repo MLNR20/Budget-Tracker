@@ -1,4 +1,4 @@
-"""Sliding-window rate limits for the endpoints anyone can call without signing in.
+"""Sliding-window rate limits for the endpoints where a password, token or email can be guessed.
 
 Counts are held in memory: they reset when the server restarts and aren't shared between instances,
 which suits the single instance this app runs as.
@@ -27,6 +27,9 @@ FORGOT_BY_IP = Limit("forgot-ip", 10, 60 * 60)
 FORGOT_BY_EMAIL = Limit("forgot-email", 3, 60 * 60)
 RESET_BY_IP = Limit("reset-ip", 10, 15 * 60)
 REGISTER_BY_IP = Limit("register-ip", 5, 60 * 60)
+# Signed-in users confirming their password; only failures count. Keyed by account, so a stolen
+# access token can't be used to guess it from many addresses.
+PASSWORD_CHECK_BY_USER = Limit("password-check-user", 5, 15 * 60)
 
 
 class RateLimiter:

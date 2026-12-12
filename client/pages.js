@@ -1231,6 +1231,8 @@ async function loadProfile() {
 
   createPageHeader(part("header"), { title: "Profile", description: "Your account details and password." });
   part("summary").innerHTML = profileSummaryHtml(currentUser);
+  // The server stores emails lowercased, so a change of capitals alone isn't a change.
+  const emailChanged = (email) => email.toLowerCase() !== currentUser.email.toLowerCase();
 
   createDynamicForm(part("details"), {
     layout: "grid gap-4 sm:grid-cols-2",
@@ -1251,9 +1253,24 @@ async function loadProfile() {
         span: "sm:col-span-2",
         validate: (email) => (EMAIL_PATTERN.test(email) ? "" : "Enter a valid email address."),
       },
+      {
+        name: "current_password",
+        label: "Current password",
+        type: "password",
+        maxLength: 128,
+        autocomplete: "current-password",
+        required: true,
+        requiredMessage: "Enter your current password to change your email.",
+        span: "sm:col-span-2",
+      },
     ],
-    onSubmit: async (values) => {
+    // The password is only asked for (and sent) when the email is being changed.
+    onChange: ({ email }, form) => form.setHidden("current_password", !emailChanged(email)),
+    onSubmit: async ({ current_password, ...values }, form) => {
+      if (emailChanged(values.email)) values.current_password = current_password;
       currentUser = await Services.users.updateMe(values);
+      form.set({ email: currentUser.email, current_password: "" });
+      form.setHidden("current_password", true);
       $("user-name").textContent = fullName(currentUser);
       part("summary").innerHTML = profileSummaryHtml(currentUser);
       showInfo("Profile updated.");

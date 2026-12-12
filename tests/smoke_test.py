@@ -144,6 +144,75 @@ def run_checks():
     post("logout", "/auth/logout", expected=204)
 
 
+def check_account_changes():
+    """Email and password changes by a signed-in user."""
+    global access
+    access = None
+    visitor = {"CF-Connecting-IP": "203.0.113.20"}  # its own, so no other check's limits are used up
+    email, password = "change@example.com", secrets.token_urlsafe(16)
+    new_email, new_password = "changed@example.com", secrets.token_urlsafe(16)
+
+    def login(email, password):
+        return call("POST", "/auth/login", form={"username": email, "password": password}, headers=visitor)
+
+    def update(**data):
+        status, _, body = call("PATCH", "/users/me", data)
+        return status, body
+
+    def set_password(current, new):
+        return call("POST", "/users/me/password", {"current_password": current, "new_password": new})[0]
+
+    def current_email():
+        return call("GET", "/users/me")[2]["email"]
+
+    def outstanding_reset_links():
+        query = ("from sqlalchemy import text; from database import SessionLocal; "
+                 "print(SessionLocal().scalar(text(\"select count(*) from password_reset_tokens t "
+                 "join users u on u.id = t.user_id where t.used_at is null "
+                 "and u.email in ('change@example.com', 'changed@example.com')\")))")
+        result = subprocess.run([sys.executable, "-c", query], cwd=SERVER, capture_output=True,
+                                text=True, env={**CLEAN, "DATABASE_URL": DB})
+        return result.stdout.strip() or result.stderr[-500:]
+
+    status, _, body = call("POST", "/users", {"first_name": "Change", "last_name": "Test",
+                                              "email": email, "password": password}, headers=visitor)
+    check("register for account changes", status == 201, body)
+    access = login(email, password)[2]["access_token"]
+
+    status, body = update(password=new_password)
+    check("PATCH can't set the password", status == 422 and login(email, password)[0] == 200, body)
+    status, body = update(first_name="Changed", email="Change@Example.com")
+    check("other details and the same email need no password",
+          status == 200 and body["first_name"] == "Changed" and body["email"] == email, body)
+
+    call("POST", "/auth/forgot-password", {"email": email}, headers=visitor)
+    time.sleep(1)  # the email is handled after the response
+    check("a reset link is outstanding", outstanding_reset_links() == "1", outstanding_reset_links())
+
+    status, body = update(email=new_email)
+    check("changing the email needs the current password",
+          status == 422 and current_email() == email, body)
+    status, body = update(email=new_email, current_password="wrong-password")
+    check("a wrong current password is refused",
+          status == 422 and current_email() == email, body)
+    status, body = update(email=new_email, current_password=password)
+    check("email changes with the current password",
+          status == 200 and body["email"] == new_email and login(new_email, password)[0] == 200, body)
+    check("the old address's reset link is cancelled",
+          outstanding_reset_links() == "0", outstanding_reset_links())
+
+    # Five failures, shared between the two routes. The success above cleared the earlier one.
+    codes = [update(email=email, current_password="wrong-password")[0] for _ in range(3)]
+    codes += [set_password("wrong-password", new_password) for _ in range(2)]
+    check("five wrong current passwords are answered", codes == [422] * 5, codes)
+    codes = [update(email=email, current_password=password)[0], set_password(password, new_password)]
+    check("then even the right one is limited, on both routes",
+          codes == [429, 429] and current_email() == new_email, codes)
+    status, body = update(last_name="Still")
+    check("other details can still be saved while limited", status == 200, body)
+    access = None
+
+
 def check_rate_limits():
     """Run last: it deliberately uses up limits. Each block gets its own addresses."""
 
@@ -214,6 +283,7 @@ def main():
                     except OSError:
                         time.sleep(0.5)
                 run_checks()
+                check_account_changes()
                 check_rate_limits()
             except Exception as error:
                 check("test run completed", False, repr(error))

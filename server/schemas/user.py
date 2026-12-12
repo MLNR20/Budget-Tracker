@@ -11,10 +11,15 @@ class UserCreate(BaseModel):
 
 
 class UserUpdate(BaseModel):
+    """Profile details. The password is changed through `ChangePasswordRequest` only."""
+
+    # Refuse unknown fields, so a `password` sent here is an error rather than silently dropped.
+    model_config = ConfigDict(extra="forbid")
+
     first_name: str | None = Field(default=None, min_length=1, max_length=50)
     last_name: str | None = Field(default=None, min_length=1, max_length=50)
     email: EmailStr | None = None
-    password: str | None = Field(default=None, min_length=8, max_length=128)
+    current_password: str | None = Field(default=None, max_length=128)  # to change the email
 
 
 class UserResponse(BaseModel):
