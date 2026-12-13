@@ -185,15 +185,20 @@
           <!-- Shown to administrators only -->
           <div id="admin-nav" class="hidden space-y-1">
             <p class="nav-label">Admin</p>
+            <button type="button" data-view="accounts" title="Users"
+              class="nav-item flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium group-data-[collapsed=true]:justify-center">
+              <i class="bi bi-people text-base"></i>
+              <span class="group-data-[collapsed=true]:hidden">Users</span>
+            </button>
             <button type="button" data-view="roles" title="Roles"
               class="nav-item flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium group-data-[collapsed=true]:justify-center">
               <i class="bi bi-shield-lock text-base"></i>
               <span class="group-data-[collapsed=true]:hidden">Roles</span>
             </button>
-            <button type="button" data-view="accounts" title="Accounts"
+            <button type="button" data-view="pages" title="Pages"
               class="nav-item flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium group-data-[collapsed=true]:justify-center">
-              <i class="bi bi-people text-base"></i>
-              <span class="group-data-[collapsed=true]:hidden">Accounts</span>
+              <i class="bi bi-file-earmark-text text-base"></i>
+              <span class="group-data-[collapsed=true]:hidden">Pages</span>
             </button>
           </div>
           <p class="nav-label">Account</p>
@@ -298,7 +303,7 @@
               <section class="panel">
                 <div class="mb-4 flex items-center justify-between">
                   <h3 class="text-lg font-semibold">Transactions</h3>
-                  <button id="clear-all" type="button" class="btn-outline-danger">
+                  <button id="clear-all" type="button" data-needs="dashboard:delete" class="btn-outline-danger">
                     <i class="bi bi-trash mr-1"></i>Clear all
                   </button>
                 </div>
@@ -315,6 +320,7 @@
           <section id="view-profile" class="hidden"></section>
           <section id="view-roles" class="hidden"></section>
           <section id="view-accounts" class="hidden"></section>
+          <section id="view-pages" class="hidden"></section>
 
           <!-- Goals: the list uses the same template; one goal has its own detail view -->
           <section id="view-goals" class="hidden">

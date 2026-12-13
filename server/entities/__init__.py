@@ -5,10 +5,13 @@ from entities.card import Card
 from entities.goal import Goal
 from entities.goal_budget import GoalBudget
 from entities.goal_expense import GoalExpense
+from entities.page import Page
+from entities.page_visit import PageVisit
 from entities.password_reset_token import PasswordResetToken
 from entities.recurring_transaction import Frequency, RecurringTransaction
 from entities.refresh_token import RefreshToken
 from entities.role import Role
+from entities.role_page_permission import RolePagePermission
 from entities.transaction import Transaction, TransactionType
 from entities.user import User
 from entities.user_role import UserRole
@@ -22,10 +25,13 @@ __all__ = [
     "Goal",
     "GoalBudget",
     "GoalExpense",
+    "Page",
+    "PageVisit",
     "PasswordResetToken",
     "RecurringTransaction",
     "RefreshToken",
     "Role",
+    "RolePagePermission",
     "Transaction",
     "TransactionType",
     "User",

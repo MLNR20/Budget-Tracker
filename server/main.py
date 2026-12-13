@@ -8,9 +8,9 @@ from fastapi.staticfiles import StaticFiles
 
 from config import CORS_ORIGINS
 from database import SessionLocal, init_db
+from dependencies import build_permission_service
 from listeners import AuditListener
 from middleware import AuditMiddleware
-from repositories import RoleRepository, UserRoleRepository
 from routers import (
     accounts,
     analytics,
@@ -18,6 +18,7 @@ from routers import (
     budgets,
     cards,
     goals,
+    pages,
     recurring,
     reports,
     roles,
@@ -29,7 +30,6 @@ from services import (
     BusinessRuleError,
     NotFoundError,
     RateLimitError,
-    RoleService,
 )
 
 
@@ -37,7 +37,9 @@ from services import (
 async def lifespan(app: FastAPI):
     init_db()
     with SessionLocal() as db:
-        RoleService(RoleRepository(db), UserRoleRepository(db)).ensure_built_in_roles()
+        permissions = build_permission_service(db)
+        permissions.roles.ensure_built_in_roles()  # before the pages: User is granted them
+        permissions.sync_pages()
     yield
 
 
@@ -94,6 +96,7 @@ app.include_router(analytics.router)
 app.include_router(reports.router)
 app.include_router(roles.router)
 app.include_router(accounts.router)
+app.include_router(pages.router)
 
 
 @app.get("/health")

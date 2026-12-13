@@ -3,6 +3,14 @@
 One web service runs everything: the API also serves the files in `client/`. `render.yaml`
 describes it, and `Dockerfile` builds it.
 
+To try the production image on your own computer, with its own PostgreSQL, at
+http://localhost:8000:
+
+```powershell
+$env:SECRET_KEY = python -c "import secrets; print(secrets.token_urlsafe(48))"
+docker compose up --build
+```
+
 ## 1. Get a PostgreSQL database
 
 Create one with a provider such as [Neon](https://neon.tech) and copy its connection string
@@ -32,7 +40,8 @@ Tables are created on first start.
 
 1. **Test:** checks the client syntax and runs `tests/smoke_test.py` with production settings
    against PostgreSQL.
-2. **Docker image:** builds the image, starts it and checks that it serves the app.
+2. **Docker image:** builds and starts it with `docker-compose.yml` and checks that it serves the
+   app.
 3. **Deploy to Render:** only for `main`, and only after both pass.
 
 Render's automatic deploys are off, so connect the last job once:
@@ -54,6 +63,14 @@ $env:DATABASE_URL = "<connection string>"
 .\venv\Scripts\python.exe grant_admin.py you@example.com
 Remove-Item Env:DATABASE_URL
 ```
+
+## Users, roles and pages
+
+Admins get three pages: **Users** (add, edit, assign a role), **Roles** (create roles and set what
+each can view, create, edit and delete on every page) and **Pages** (how often each page is opened,
+and switching one off). Every delete there is a soft delete with a Restore button. The server
+checks permissions on every request. To add a page to the app, declare it in
+`server/services/page_registry.py`; the User role is given it on the next start.
 
 ## Good to know
 

@@ -1,7 +1,7 @@
 from fastapi import APIRouter, Depends, Response, status
 
 from dependencies import AccountSvc, AdminUser, Paging, require_admin
-from schemas.access import AccountResponse
+from schemas.access import AccountCreate, AccountResponse, AccountUpdate
 from routers.pdf import TzOffset, pdf_response
 from schemas.pagination import Page
 from services.list_report_service import list_pdf
@@ -30,3 +30,19 @@ def print_accounts(admin: AdminUser, service: AccountSvc, paging: Paging, tz_off
 def delete_account(account_id: int, admin: AdminUser, service: AccountSvc):
     """Soft delete: the account is kept but can no longer sign in."""
     service.soft_delete(account_id, admin)
+
+
+@router.post("", response_model=AccountResponse, status_code=status.HTTP_201_CREATED)
+def create_account(data: AccountCreate, service: AccountSvc):
+    return service.create(data)
+
+
+@router.patch("/{account_id}", response_model=AccountResponse)
+def update_account(account_id: int, data: AccountUpdate, admin: AdminUser, service: AccountSvc):
+    """Change an account's details, or assign it a role."""
+    return service.update(account_id, data, admin)
+
+
+@router.post("/{account_id}/restore", status_code=status.HTTP_204_NO_CONTENT)
+def restore_account(account_id: int, service: AccountSvc):
+    service.restore(account_id)

@@ -1,6 +1,6 @@
 from fastapi import APIRouter, status
 
-from dependencies import CurrentUser, Paging, RecurringSvc
+from dependencies import CurrentUser, Paging, RecurringSvc, allow
 from entities.transaction import TransactionType
 from schemas.pagination import Page
 from schemas.recurring import ProcessResult, RecurringCreate, RecurringResponse, RecurringUpdate
@@ -8,18 +8,24 @@ from schemas.recurring import ProcessResult, RecurringCreate, RecurringResponse,
 router = APIRouter(prefix="/recurring", tags=["recurring"])
 
 
-@router.post("", response_model=RecurringResponse, status_code=status.HTTP_201_CREATED)
+@router.post(
+    "", response_model=RecurringResponse, status_code=status.HTTP_201_CREATED,
+    dependencies=[allow("recurring:create")],
+)
 def create_rule(data: RecurringCreate, current_user: CurrentUser, service: RecurringSvc):
     """Create a rule. A start date in the past is backfilled immediately."""
     return service.create(current_user.id, data)
 
 
-@router.get("", response_model=list[RecurringResponse])
+@router.get("", response_model=list[RecurringResponse], dependencies=[allow("recurring:view")])
 def list_rules(current_user: CurrentUser, service: RecurringSvc):
     return service.list(current_user.id)
 
 
-@router.get("/paged", response_model=Page[RecurringResponse])
+@router.get(
+    "/paged", response_model=Page[RecurringResponse],
+    dependencies=[allow("recurring:view")],
+)
 def page_rules(
     current_user: CurrentUser,
     service: RecurringSvc,
@@ -38,12 +44,18 @@ def process_due(current_user: CurrentUser, service: RecurringSvc):
     return ProcessResult(created=service.process_due(current_user.id))
 
 
-@router.patch("/{rule_id}", response_model=RecurringResponse)
+@router.patch(
+    "/{rule_id}", response_model=RecurringResponse,
+    dependencies=[allow("recurring:edit")],
+)
 def update_rule(rule_id: int, data: RecurringUpdate, current_user: CurrentUser, service: RecurringSvc):
     return service.update(rule_id, current_user.id, data)
 
 
-@router.delete("/{rule_id}", status_code=status.HTTP_204_NO_CONTENT)
+@router.delete(
+    "/{rule_id}", status_code=status.HTTP_204_NO_CONTENT,
+    dependencies=[allow("recurring:delete")],
+)
 def delete_rule(rule_id: int, current_user: CurrentUser, service: RecurringSvc):
     """Deletes the rule only; transactions it already created are kept."""
     service.delete(rule_id, current_user.id)

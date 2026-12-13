@@ -3,7 +3,7 @@ from services.reports.listing import ListPdfReport
 
 
 class AccountListReport(ListPdfReport):
-    title = "Accounts"
+    title = "Users"
     columns = ["Name", "Email", "Role", "Created", "Status"]
     widths = [0.23, 0.37, 0.12, 0.16, 0.12]
 

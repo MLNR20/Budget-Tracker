@@ -1,4 +1,5 @@
 import json
+import re
 from typing import Any, Callable
 from urllib.parse import parse_qsl
 
@@ -11,6 +12,8 @@ from security import decode_access_token
 
 # Only requests that can change something are audited; reads are not.
 AUDITED_METHODS = frozenset({"POST", "PUT", "PATCH", "DELETE"})
+# Opening a page changes nothing, and the page listener records it in its own table.
+PAGE_VISIT = re.compile(r"^/pages/[^/]+/visit$")
 # Larger bodies are not stored.
 MAX_BODY_BYTES = 10_000
 REDACTED = "[REDACTED]"
@@ -63,7 +66,11 @@ class AuditMiddleware:
         self.listener = listener
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
-        if scope["type"] != "http" or scope["method"] not in AUDITED_METHODS:
+        if (
+            scope["type"] != "http"
+            or scope["method"] not in AUDITED_METHODS
+            or PAGE_VISIT.match(scope["path"])
+        ):
             await self.app(scope, receive, send)
             return
 

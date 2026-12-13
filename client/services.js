@@ -26,7 +26,7 @@ function resourceService(path) {
 const Services = {
   users: {
     me: () => api("/users/me"),
-    access: () => api("/users/me/access"), // { is_admin }
+    access: () => api("/users/me/access"), // { is_admin, role, permissions }
     updateMe: (data) => api("/users/me", { method: "PATCH", json: data }),
     // Signs out every session when it succeeds.
     changePassword: (data) => api("/users/me/password", { method: "POST", json: data }),
@@ -47,9 +47,25 @@ const Services = {
     options: () => api("/budgets/options"), // every budget in brief, for dropdowns
   },
   cards: resourceService("/cards"),
-  // Administrators only. `remove` is a soft delete.
-  roles: resourceService("/roles"),
-  accounts: resourceService("/accounts"),
+  // Administrators only. `remove` is a soft delete, `restore` undoes it.
+  roles: {
+    ...resourceService("/roles"),
+    restore: (id) => api(`/roles/${id}/restore`, { method: "POST" }),
+    options: () => api("/roles/options"), // the roles that can be assigned
+    permissions: (id) => api(`/roles/${id}/permissions`),
+    setPermissions: (id, permissions) =>
+      api(`/roles/${id}/permissions`, { method: "PUT", json: { permissions } }),
+  },
+  accounts: {
+    ...resourceService("/accounts"),
+    restore: (id) => api(`/accounts/${id}/restore`, { method: "POST" }),
+  },
+  pages: {
+    ...resourceService("/pages"),
+    restore: (id) => api(`/pages/${id}/restore`, { method: "POST" }),
+    // Tells the server's page listener; resolves to what the user may do now.
+    visit: (key) => api(`/pages/${key}/visit`, { method: "POST" }),
+  },
   recurring: resourceService("/recurring"),
   goals: {
     ...resourceService("/goals"),

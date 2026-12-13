@@ -420,7 +420,7 @@ const LAST_PAGE = 1_000_000; // the server answers with the real last page
  *   controls,                 // [{ name, type: "search" | "select", label, options }]
  *   pageSizes, onError,
  *   columns: [{ label, sortKey, align: "right", render(row) -> HTML }],
- *   actions: [{ name, label, icon, visible(row), onClick(row, button) }],  // label/icon may be functions
+ *   actions: [{ name, label, icon, needs, visible(row), onClick(row, button) }],  // label/icon may be functions
  *   emptyText, filteredEmptyText,
  * })
  * A cell may hold its own button: <button data-action="name" data-id="${row.id}">.
@@ -453,7 +453,8 @@ function createDataTable(host, config) {
       .filter((a) => (a.visible ? a.visible(row) : true))
       .map((a) => {
         const label = escapeHtml(resolve(a.label, row));
-        return `<button type="button" class="btn-icon ml-1" data-action="${a.name}" data-id="${row.id}" aria-label="${label}" title="${label}"><i class="bi bi-${resolve(a.icon, row)}"></i></button>`;
+        const needs = a.needs ? ` data-needs="${a.needs}"` : "";
+        return `<button type="button" class="btn-icon ml-1"${needs} data-action="${a.name}" data-id="${row.id}" aria-label="${label}" title="${label}"><i class="bi bi-${resolve(a.icon, row)}"></i></button>`;
       })
       .join("");
   }
@@ -668,12 +669,12 @@ function createDataTable(host, config) {
  *   title, description,
  *   fetchPage(query),         // -> { items, total, page }
  *   columns, controls, pageSizes, emptyText, filteredEmptyText,   // as for createDataTable
- *   softDelete: { remove(id), confirm(row), visible(row) },       // optional
+ *   softDelete: { remove(id), restore(id), confirm(row), visible(row) },   // optional
  *   onPrint(query),           // optional: adds "Print PDF"; gets the table's search and sort
  * })
  * Rows can be searched, sorted and paged, but never added or edited. The only change possible,
  * and only when `softDelete` is given, is a soft delete: rows with `is_active` false are already
- * deleted and get no button.
+ * deleted and get a restore button instead (when `restore` is given).
  */
 function createReadOnlyTable(host, { title, description, softDelete, onPrint, ...tableConfig }) {
   host.innerHTML = `
@@ -704,6 +705,18 @@ function createReadOnlyTable(host, { title, description, softDelete, onPrint, ..
     }
   }
 
+  async function restore(row, button) {
+    button.disabled = true;
+    showError("");
+    try {
+      await softDelete.restore(row.id);
+      table.load();
+    } catch (err) {
+      button.disabled = false;
+      if (err.message !== "Unauthorized") showError(err.message);
+    }
+  }
+
   const table = createDataTable(part("table"), {
     ...tableConfig,
     onError: showError,
@@ -716,6 +729,17 @@ function createReadOnlyTable(host, { title, description, softDelete, onPrint, ..
             visible: (row) => row.is_active && (softDelete.visible?.(row) ?? true),
             onClick: remove,
           },
+          ...(softDelete.restore
+            ? [
+                {
+                  name: "restore",
+                  label: "Restore",
+                  icon: "arrow-counterclockwise",
+                  visible: (row) => !row.is_active,
+                  onClick: restore,
+                },
+              ]
+            : []),
         ]
       : [],
   });
@@ -830,7 +854,9 @@ function createPageHeader(host, { title, description }) {
  *                             // config plus an optional toPayload(values)
  *   confirmDelete(row),       // the question to ask before deleting
  *   actions,                  // extra row actions; onClick(row, page, button)
- *   headerActions,            // [{ label, icon, className, onClick(page) }]
+ *   headerActions,            // [{ label, icon, className, needs, onClick(page) }]
+ *   permission,               // the page's key: add, edit and delete then need its permissions
+ *   editable(row), deletable(row),
  *   showNew: "first" | "last",// jump to where a created item appears (default: stay)
  *   onSaved(saved, row, page),// after a create (row is null) or an update
  *   onChanged(),              // after anything is created, updated or deleted
@@ -864,6 +890,18 @@ function createCrudPage(host, config) {
     editingId = null;
     part("form").replaceChildren();
     part("form").classList.add("hidden");
+  }
+
+  const needs = (action) => (config.permission ? `${config.permission}:${action}` : undefined);
+
+  // Put something that isn't a dynamic form (e.g. a grid of checkboxes) in the form area.
+  function showPanel(node) {
+    closeForm();
+    showError("");
+    showInfo("");
+    part("form").append(node);
+    part("form").classList.remove("hidden");
+    part("form").scrollIntoView({ behavior: "smooth", block: "nearest" });
   }
 
   // Show any dynamic form in the page's form area (the add/edit form, or a page-specific one).
@@ -939,22 +977,25 @@ function createCrudPage(host, config) {
         ...a,
         onClick: (row, button) => run(() => a.onClick(row, page, button)),
       })),
-      { name: "edit", label: "Edit", icon: "pencil", onClick: openForm },
-      { name: "delete", label: "Delete", icon: "trash", onClick: remove },
+      { name: "edit", label: "Edit", icon: "pencil", needs: needs("edit"), visible: config.editable, onClick: openForm },
+      { name: "delete", label: "Delete", icon: "trash", needs: needs("delete"), visible: config.deletable, onClick: remove },
     ],
   });
 
   const header = createPageHeader(part("header"), config);
   for (const action of config.headerActions || []) {
-    header.addButton({ ...action, onClick: () => run(() => action.onClick(page)) });
+    const button = header.addButton({ ...action, onClick: () => run(() => action.onClick(page)) });
+    if (action.needs) button.dataset.needs = action.needs;
   }
-  header.addButton({ label: config.addLabel, icon: "plus-lg", onClick: () => openForm() });
+  const addButton = header.addButton({ label: config.addLabel, icon: "plus-lg", onClick: () => openForm() });
+  if (config.permission) addButton.dataset.needs = needs("create");
 
   const page = {
     table,
     load: () => table.load(),
     openForm,
     showForm,
+    showPanel,
     closeForm,
     showError,
     showInfo,

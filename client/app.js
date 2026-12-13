@@ -201,6 +201,7 @@ function logout(message = "", notifyServer = true) {
   }
   token = null;
   currentUser = null;
+  applyAccess(NO_ACCESS);
   resetPages(); // don't leave this user's data (or search and page numbers) behind
   setAuthMode("login");
   showAuthScreen(message);
@@ -324,19 +325,75 @@ $("sidebar-toggle").addEventListener("click", () => {
 const NAV_ACTIVE = ["bg-blue-50", "text-blue-600"];
 const NAV_INACTIVE = ["text-slate-600", "hover:bg-slate-100"];
 
+/* ---- permissions ---- */
+
+const PAGE_ACTIONS = ["view", "create", "edit", "delete"];
+const NO_ACCESS = { is_admin: false, role: null, permissions: {} };
+let access = NO_ACCESS; // what the signed-in user may do; the server enforces it
+
+const can = (page, action = "view") => Boolean(access.permissions[page]?.includes(action));
+
+// Anything marked data-needs="page:action" is hidden without that permission, including buttons
+// drawn after this runs.
+const permissionStyle = document.head.appendChild(document.createElement("style"));
+const navButtons = () => [...document.querySelectorAll("[data-view]")];
+const firstAllowedView = () => navButtons().map((b) => b.dataset.view).find((v) => can(v)) || "profile";
+
+function applyAccess(next) {
+  access = next;
+  const denied = navButtons().flatMap(({ dataset }) =>
+    PAGE_ACTIONS.filter((a) => !can(dataset.view, a)).map((a) => `[data-needs="${dataset.view}:${a}"]`)
+  );
+  permissionStyle.textContent = denied.length ? `${denied.join(",")}{display:none!important}` : "";
+
+  navButtons().forEach((button) => button.classList.toggle("hidden", !can(button.dataset.view)));
+  $("admin-nav").classList.toggle("hidden", !access.is_admin);
+  // A heading with nothing left under it goes too.
+  for (const label of document.querySelectorAll("#sidebar nav > .nav-label")) {
+    let node = label.nextElementSibling;
+    let any = false;
+    while (node?.matches("[data-view]")) {
+      any ||= !node.classList.contains("hidden");
+      node = node.nextElementSibling;
+    }
+    label.classList.toggle("hidden", !any);
+  }
+}
+
+/* ---- the page listener: every page change goes through here ---- */
+
+let currentView = null;
+
+// Report the page to the server, which records it and answers with the current permissions, so a
+// change an administrator made applies here without signing in again.
+async function reportView(name) {
+  try {
+    const next = await Services.pages.visit(name);
+    if (!currentUser) return; // signed out meanwhile
+    applyAccess(next);
+    if (!can(currentView)) showView(firstAllowedView());
+  } catch {
+    // Not worth an error on screen: the server checks permissions on every request anyway.
+  }
+}
+
 function showView(name) {
+  if (!can(name)) name = firstAllowedView();
+  currentView = name;
   localStorage.setItem(VIEW_KEY, name);
-  document.querySelectorAll("[data-view]").forEach((btn) => {
+  navButtons().forEach((btn) => {
     const active = btn.dataset.view === name;
     btn.classList.add(...(active ? NAV_ACTIVE : NAV_INACTIVE));
     btn.classList.remove(...(active ? NAV_INACTIVE : NAV_ACTIVE));
     $("view-" + btn.dataset.view).classList.toggle("hidden", !active);
   });
+  reportView(name);
   if (name === "budgets") loadBudgets();
   if (name === "transactions") transactionPage.load();
   if (name === "profile") loadProfile();
   if (name === "roles") rolesPage.load();
   if (name === "accounts") accountsPage.load();
+  if (name === "pages") pagesPage.load();
   if (name === "dashboard") {
     loadDashboard();
     // Opening the dashboard also creates anything that has come due; refresh if it did.
@@ -357,21 +414,23 @@ document.querySelectorAll("[data-view]").forEach((btn) =>
 async function enterApp() {
   currentUser = await api("/users/me");
   $("user-name").textContent = `${currentUser.first_name} ${currentUser.last_name}`;
-  const { is_admin: isAdmin } = await api("/users/me/access");
-  $("admin-nav").classList.toggle("hidden", !isAdmin); // set both ways: the last user may differ
+  applyAccess(await Services.users.access()); // set afresh: the last user may differ
   await catchUpRecurring(); // create anything that came due since the last visit, before loading
-  loadSummary(); // fire and forget: each renders when the API responds
-  loadCharts();
+  refreshNumbers(); // fire and forget: each renders when the API responds
 
   const stored = localStorage.getItem(SIDEBAR_KEY);
   setSidebarCollapsed(stored === null ? window.innerWidth < 768 : stored === "true");
 
   $("auth-view").classList.add("hidden");
   $("app-view").classList.remove("hidden");
-  const view = localStorage.getItem(VIEW_KEY);
-  const views = ["dashboard", "transactions", "cards", "recurring", "goals", "budgets", "profile"];
-  if (isAdmin) views.push("roles", "accounts");
-  showView(views.includes(view) ? view : "dashboard");
+  showView(localStorage.getItem(VIEW_KEY) || "dashboard");
+}
+
+// The totals and charts, for those who may see transactions at all.
+function refreshNumbers() {
+  if (!can("dashboard") && !can("transactions")) return;
+  loadSummary();
+  loadCharts();
 }
 
 /* ------------------------------------------------------------------ */

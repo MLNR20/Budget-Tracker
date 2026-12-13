@@ -1,6 +1,6 @@
 from fastapi import APIRouter, Query, status
 
-from dependencies import CurrentUser, Paging, TransactionSvc
+from dependencies import CurrentUser, Paging, TransactionSvc, allow
 from entities.transaction import TransactionType
 from schemas import (
     Page,
@@ -13,12 +13,15 @@ from schemas import (
 router = APIRouter(prefix="/transactions", tags=["transactions"])
 
 
-@router.post("", response_model=TransactionResponse, status_code=status.HTTP_201_CREATED)
+@router.post(
+    "", response_model=TransactionResponse, status_code=status.HTTP_201_CREATED,
+    dependencies=[allow("transactions:create")],
+)
 def create_transaction(data: TransactionCreate, current_user: CurrentUser, service: TransactionSvc):
     return service.create(current_user.id, data)
 
 
-@router.get("", response_model=list[TransactionResponse])
+@router.get("", response_model=list[TransactionResponse], dependencies=[allow("transactions:view")])
 def list_transactions(
     current_user: CurrentUser,
     service: TransactionSvc,
@@ -29,7 +32,10 @@ def list_transactions(
     return service.list(current_user.id, skip=skip, limit=limit)
 
 
-@router.get("/paged", response_model=Page[TransactionResponse])
+@router.get(
+    "/paged", response_model=Page[TransactionResponse],
+    dependencies=[allow("transactions:view", "dashboard:view")],
+)
 def page_transactions(
     current_user: CurrentUser,
     service: TransactionSvc,
@@ -41,13 +47,19 @@ def page_transactions(
     return service.page(current_user.id, paging, type=type, category=category)
 
 
-@router.get("/summary", response_model=TransactionSummary)
+@router.get(
+    "/summary", response_model=TransactionSummary,
+    dependencies=[allow("dashboard:view", "transactions:view")],
+)
 def summarize_transactions(current_user: CurrentUser, service: TransactionSvc):
     """Income, expenses and balance over all transactions."""
     return service.summary(current_user.id)
 
 
-@router.patch("/{transaction_id}", response_model=TransactionResponse)
+@router.patch(
+    "/{transaction_id}", response_model=TransactionResponse,
+    dependencies=[allow("transactions:edit")],
+)
 def update_transaction(
     transaction_id: int,
     data: TransactionUpdate,
@@ -57,12 +69,18 @@ def update_transaction(
     return service.update(transaction_id, current_user.id, data)
 
 
-@router.delete("/{transaction_id}", status_code=status.HTTP_204_NO_CONTENT)
+@router.delete(
+    "/{transaction_id}", status_code=status.HTTP_204_NO_CONTENT,
+    dependencies=[allow("transactions:delete", "dashboard:delete")],
+)
 def delete_transaction(transaction_id: int, current_user: CurrentUser, service: TransactionSvc):
     service.delete(transaction_id, current_user.id)
 
 
-@router.delete("", status_code=status.HTTP_204_NO_CONTENT)
+@router.delete(
+    "", status_code=status.HTTP_204_NO_CONTENT,
+    dependencies=[allow("transactions:delete", "dashboard:delete")],
+)
 def clear_transactions(current_user: CurrentUser, service: TransactionSvc):
     """Delete all of the current user's transactions."""
     service.clear(current_user.id)

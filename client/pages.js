@@ -35,6 +35,9 @@ function todayIso() {
 
 const cents = (n) => Math.round(n * 100) / 100;
 
+// The API's timestamps are UTC, but SQLite returns them without saying so.
+const utcDate = (iso) => new Date(/Z|[+-]\d\d:\d\d$/.test(iso) ? iso : `${iso}Z`);
+
 const BADGE_COLORS = {
   blue: "bg-blue-50 text-blue-600",
   green: "bg-emerald-50 text-emerald-700",
@@ -182,6 +185,7 @@ const transactionPage = createCrudPage($("view-transactions"), {
   title: "Transactions",
   description: "Add, edit and delete your income and expenses.",
   addLabel: "New transaction",
+  permission: "transactions",
   service: Services.transactions,
   showNew: "first", // newest first
   headerActions: [
@@ -238,6 +242,7 @@ const dashboardTable = createDataTable($("dashboard-table"), {
       name: "delete",
       label: "Delete",
       icon: "x-lg",
+      needs: "dashboard:delete",
       onClick: async (t) => {
         if (!confirm(confirmTransactionDelete(t))) return;
         try {
@@ -305,15 +310,14 @@ async function loadSummary() {
 
 // Everything on the dashboard that depends on the transactions.
 function refreshDashboardNumbers() {
-  loadSummary();
-  loadCharts();
-  dashboardTable.load();
+  refreshNumbers();
+  if (can("dashboard")) dashboardTable.load();
 }
 
 // Transactions changed somewhere other than the Transactions view itself.
 function refreshTransactions() {
   refreshDashboardNumbers();
-  transactionPage.load();
+  if (can("transactions")) transactionPage.load();
 }
 
 function loadDashboard() {
@@ -371,6 +375,7 @@ const cardsPage = createCrudPage($("view-cards"), {
   title: "Cards",
   description: "Split your budgets into cards.",
   addLabel: "New card",
+  permission: "cards",
   service: Services.cards,
   showNew: "last",
   table: {
@@ -475,7 +480,7 @@ function budgetCardChips(budget) {
         <span class="font-medium">${escapeHtml(c.name)}</span>
         <span class="text-slate-500">${money(c.amount)}</span>
         <button type="button" class="rounded px-1 text-slate-400 hover:bg-red-50 hover:text-red-600"
-          data-action="remove-card" data-id="${budget.id}" data-card="${c.id}" aria-label="Delete card ${escapeHtml(c.name)}" title="Delete card">
+          data-needs="budgets:edit" data-action="remove-card" data-id="${budget.id}" data-card="${c.id}" aria-label="Delete card ${escapeHtml(c.name)}" title="Delete card">
           <i class="bi bi-x-lg"></i>
         </button>
       </li>`
@@ -507,6 +512,7 @@ const budgetsPage = createCrudPage($("view-budgets"), {
   title: "Budgets",
   description: "The money you have, and how it is split into cards.",
   addLabel: "New budget",
+  permission: "budgets",
   service: Services.budgets,
   showNew: "last",
   table: {
@@ -525,7 +531,7 @@ const budgetsPage = createCrudPage($("view-budgets"), {
     emptyText: "No budgets yet. Add one, then split it into cards.",
   },
   actions: [
-    { name: "add-card", label: "Split into a card", icon: "plus-square", onClick: openSplitForm },
+    { name: "add-card", label: "Split into a card", icon: "plus-square", needs: "budgets:edit", onClick: openSplitForm },
     {
       name: "remove-card",
       hidden: true, // its buttons are the × on each card chip
@@ -607,6 +613,7 @@ const recurringPage = createCrudPage($("view-recurring"), {
   description:
     "Set up a bill or income once. It's added to your transactions every period, and anything that came due while you were away is added the next time you open the app.",
   addLabel: "New recurring",
+  permission: "recurring",
   service: Services.recurring,
   table: {
     columns: [
@@ -644,6 +651,7 @@ const recurringPage = createCrudPage($("view-recurring"), {
       name: "toggle",
       label: (r) => (r.is_active ? "Pause" : "Resume"),
       icon: (r) => (r.is_active ? "pause-fill" : "play-fill"),
+      needs: "recurring:edit",
       visible: (r) => !hasEnded(r),
       onClick: async (rule, page) => {
         const resume = !rule.is_active;
@@ -792,6 +800,7 @@ const goalsPage = createCrudPage($("goals-list-view"), {
   title: "Goals",
   description: "Save for something: assign budgets to it and plan its expenses.",
   addLabel: "New goal",
+  permission: "goals",
   service: Services.goals,
   table: {
     columns: [
@@ -907,14 +916,14 @@ function goalBudgetsHtml(goal) {
         ${iconTile("piggy-bank")}
         <span class="min-w-0 flex-1 truncate font-medium">${escapeHtml(b.name)}</span>
         <span class="font-medium">${money(b.current_amount)}</span>
-        <button type="button" class="btn-icon" data-unassign-budget="${b.id}" aria-label="Remove from goal" title="Remove from goal">
+        <button type="button" class="btn-icon" data-needs="goals:edit" data-unassign-budget="${b.id}" aria-label="Remove from goal" title="Remove from goal">
           <i class="bi bi-x-lg"></i>
         </button>
       </li>`
     )
     .join("");
   const picker = available.length
-    ? `<form data-form="assign-budget" class="mt-3 flex gap-2">
+    ? `<form data-form="assign-budget" data-needs="goals:edit" class="mt-3 flex gap-2">
          <select name="budget_id" class="input" aria-label="Budget to assign">
            ${available.map((b) => `<option value="${b.id}">${escapeHtml(b.name)} (${money(b.current_amount)})</option>`).join("")}
          </select>
@@ -944,7 +953,7 @@ function goalExpensesHtml(goal) {
         <h3 class="text-lg font-semibold">Expense plan</h3>
         <p class="text-sm text-slate-500">${money(s.planned_total)} planned &middot; ${money(s.paid_total)} paid &middot; ${gap}</p>
       </div>
-      <div data-part="expense-form" class="mb-4 rounded-xl bg-slate-50 p-3"></div>
+      <div data-part="expense-form" data-needs="goals:edit" class="mb-4 rounded-xl bg-slate-50 p-3"></div>
       <div data-part="expense-table"></div>
     </section>`;
 }
@@ -963,7 +972,7 @@ function mountExpenseTable(host, goal) {
     columns: [
       {
         label: "Paid",
-        render: (e) => `<input type="checkbox" data-paid-expense="${e.id}" ${e.is_paid ? "checked" : ""} class="size-4 rounded border-slate-300" aria-label="Mark as paid" />`,
+        render: (e) => `<input type="checkbox" data-paid-expense="${e.id}" ${e.is_paid ? "checked" : ""} ${can("goals", "edit") ? "" : "disabled"} class="size-4 rounded border-slate-300" aria-label="Mark as paid" />`,
       },
       {
         label: "Expense",
@@ -988,6 +997,7 @@ function mountExpenseTable(host, goal) {
         name: "delete",
         label: "Delete expense",
         icon: "trash",
+        needs: "goals:edit",
         onClick: (e) => {
           if (!confirm("Delete this expense from the plan?")) return;
           goalAction(() => Services.goals.removeExpense(goal.id, e.id));
@@ -1062,10 +1072,10 @@ function renderGoalDetail(goal) {
         ${goalBadge(goal)}
       </div>
       <div class="flex gap-2">
-        <button type="button" data-action="toggle-achieved" class="btn-secondary">
+        <button type="button" data-action="toggle-achieved" data-needs="goals:edit" class="btn-secondary">
           <i class="bi bi-${goal.is_achieved ? "arrow-counterclockwise" : "check2-circle"} mr-1"></i>${goal.is_achieved ? "Reopen" : "Mark achieved"}
         </button>
-        <button type="button" data-action="delete-goal" class="btn-outline-danger"><i class="bi bi-trash mr-1"></i>Delete</button>
+        <button type="button" data-action="delete-goal" data-needs="goals:delete" class="btn-outline-danger"><i class="bi bi-trash mr-1"></i>Delete</button>
       </div>
     </div>
 
@@ -1091,7 +1101,7 @@ function renderGoalDetail(goal) {
         <section class="panel">
           <h3 class="mb-2 text-lg font-semibold">Plan</h3>
           <p class="whitespace-pre-line text-sm ${goal.plan ? "" : "text-slate-500"}">${goal.plan ? escapeHtml(goal.plan) : "No plan written yet."}</p>
-          <details class="mt-3">
+          <details class="mt-3" data-needs="goals:edit">
             <summary class="cursor-pointer text-sm font-medium text-blue-600">Edit goal</summary>
             <div data-part="edit-form" class="mt-3"></div>
           </details>
@@ -1315,9 +1325,9 @@ async function loadProfile() {
 }
 
 
-/* ------------------------ roles and accounts ---------------------- */
+/* ----------------------- users, roles, pages ---------------------- */
 
-// Administrators only (the API enforces it). Read-only, apart from soft delete.
+// Administrators only (the API enforces it). Every delete here is a soft delete.
 
 const createdColumn = {
   label: "Created",
@@ -1341,44 +1351,281 @@ async function printList(list, { search, sort_by, sort_dir }) {
   saveFile(pdf, `${list}-${todayIso()}.pdf`);
 }
 
-const rolesPage = createReadOnlyTable($("view-roles"), {
-  title: "Roles",
-  description: "What an account can be. Deleted roles are kept and marked as deleted.",
-  fetchPage: Services.roles.page,
-  onPrint: (query) => printList("roles", query),
-  columns: [
-    { label: "Role", sortKey: "name", render: (r) => `<span class="font-medium">${escapeHtml(r.name)}</span>` },
-    { label: "Description", render: (r) => escapeHtml(r.description) },
-    createdColumn,
-    statusColumn,
-  ],
-  controls: [searchControl("Search roles")],
-  emptyText: "No roles yet.",
-  softDelete: {
-    remove: Services.roles.remove,
-    visible: (r) => r.name !== "Admin", // the server refuses: nobody could open these pages again
-    confirm: (r) => `Delete the "${r.name}" role?`,
+const printAction = (list) => ({
+  label: "Print PDF",
+  icon: "printer",
+  className: "btn-secondary",
+  onClick: (page) => printList(list, page.table.lastQuery()),
+});
+
+// The extra row button on a deleted row.
+const restoreAction = (service) => ({
+  name: "restore",
+  label: "Restore",
+  icon: "arrow-counterclockwise",
+  visible: (row) => !row.is_active,
+  onClick: async (row, page) => {
+    await service.restore(row.id);
+    page.load();
   },
 });
 
-const accountsPage = createReadOnlyTable($("view-accounts"), {
-  title: "Accounts",
-  description: "Everyone who has signed up. Deleting an account stops it signing in; its data is kept.",
-  fetchPage: Services.accounts.page,
-  onPrint: (query) => printList("accounts", query),
+const isActive = (row) => row.is_active;
+const isSelf = (row) => row?.id === currentUser.id;
+
+const accountsPage = createCrudPage($("view-accounts"), {
+  title: "User management",
+  description: "Add people, change their details and assign their role. Deleting an account stops it signing in; its data is kept.",
+  addLabel: "New user",
+  service: Services.accounts,
+  headerActions: [printAction("accounts")],
+  table: {
+    columns: [
+      { label: "Name", sortKey: "name", render: (a) => `<span class="font-medium">${escapeHtml(fullNameOf(a))}</span>` },
+      { label: "Email", sortKey: "email", render: (a) => escapeHtml(a.email) },
+      { label: "Role", render: (a) => (a.role ? badge(a.role) : '<span class="text-slate-400">None</span>') },
+      createdColumn,
+      statusColumn,
+    ],
+    controls: [searchControl("Search users")],
+    emptyText: "No users yet.",
+  },
+  editable: isActive,
+  deletable: (a) => a.is_active && !isSelf(a),
+  actions: [restoreAction(Services.accounts)],
+  form: async (user) => {
+    const roles = await Services.roles.options();
+    // Their role may have been deleted: then one has to be chosen.
+    const current = roles.find((r) => r.name === user?.role)?.id;
+    const nameField = (name, label, value) => ({
+      name,
+      label,
+      maxLength: 50,
+      required: true,
+      requiredMessage: `Enter a ${label.toLowerCase()}.`,
+      value,
+    });
+    return {
+      title: user ? "Edit user" : "New user",
+      submitLabel: user ? "Save changes" : "Create user",
+      submitIcon: user ? "check-lg" : "plus-lg",
+      layout: "grid gap-4 sm:grid-cols-2",
+      fields: [
+        nameField("first_name", "First name", user?.first_name),
+        nameField("last_name", "Last name", user?.last_name),
+        {
+          name: "email",
+          label: "Email",
+          type: "email",
+          maxLength: 255,
+          autocomplete: "off",
+          required: true,
+          requiredMessage: "Enter an email.",
+          validate: (email) => (EMAIL_PATTERN.test(email) ? "" : "Enter a valid email address."),
+          value: user?.email,
+        },
+        {
+          name: "role_id",
+          label: "Role",
+          type: "select",
+          options: [{ value: "", label: "Choose a role" }, ...roles.map((r) => ({ value: r.id, label: r.name }))],
+          value: user ? current : roles.find((r) => r.name === "User")?.id,
+          required: true,
+          requiredMessage: "Choose a role.",
+          disabled: isSelf(user), // you can't change your own
+        },
+        ...(user
+          ? []
+          : [
+              {
+                name: "password",
+                label: "Temporary password",
+                type: "password",
+                maxLength: 128,
+                autocomplete: "new-password",
+                required: true,
+                requiredMessage: "Enter a password.",
+                validate: (value) => (value.length < 8 ? "Use at least 8 characters." : ""),
+                span: "sm:col-span-2",
+              },
+            ]),
+      ],
+      toPayload: ({ role_id, ...values }) =>
+        isSelf(user) ? values : { ...values, role_id: Number(role_id) },
+    };
+  },
+  onSaved: (saved) => {
+    if (!isSelf(saved)) return;
+    currentUser = { ...currentUser, first_name: saved.first_name, last_name: saved.last_name, email: saved.email };
+    $("user-name").textContent = fullNameOf(currentUser);
+  },
+  confirmDelete: (a) => `Delete ${fullNameOf(a)}'s account (${a.email})? They will be signed out.`,
+});
+
+/* A role's permissions: one row per page, one checkbox per action. */
+const ACTION_LABELS = { view: "View", create: "Create", edit: "Edit", delete: "Delete" };
+
+async function openPermissions(role, page) {
+  const rows = await Services.roles.permissions(role.id);
+  const panel = element("form", { noValidate: true });
+  const cell = (row, action) =>
+    row.actions.includes(action)
+      ? `<input type="checkbox" class="size-4 rounded border-slate-300" data-page="${row.page}" data-grant="${action}"
+           ${row.granted.includes(action) ? "checked" : ""} aria-label="${ACTION_LABELS[action]} ${escapeHtml(row.name)}" />`
+      : `<span class="text-slate-300" title="Not used on this page">&ndash;</span>`;
+  panel.innerHTML = `
+    <h3 class="mb-1 text-lg font-semibold">Permissions for ${escapeHtml(role.name)}</h3>
+    <p class="mb-3 text-sm text-slate-500">What people with this role can open and do. Everyone keeps their Profile; Users, Roles and Pages are for Admin only.</p>
+    <div class="overflow-x-auto">
+      <table class="w-full text-left text-sm">
+        <thead class="text-slate-500">
+          <tr><th class="py-2 pr-4 font-medium">Page</th>${PAGE_ACTIONS.map((a) => `<th class="px-4 py-2 text-center font-medium">${ACTION_LABELS[a]}</th>`).join("")}</tr>
+        </thead>
+        <tbody>${rows
+          .map(
+            (row) => `
+          <tr class="border-t border-slate-200">
+            <td class="py-2 pr-4 font-medium">${escapeHtml(row.name)} ${row.page_active ? "" : badge("Page deleted", "gray")}</td>
+            ${PAGE_ACTIONS.map((a) => `<td class="px-4 py-2 text-center">${cell(row, a)}</td>`).join("")}
+          </tr>`
+          )
+          .join("")}</tbody>
+      </table>
+    </div>
+    <p data-part="permission-error" class="mt-3 hidden rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700" role="alert"></p>
+    <div class="mt-3 flex gap-2">
+      <button type="submit" class="btn-primary"><i class="bi bi-check-lg mr-1"></i>Save permissions</button>
+      <button type="button" class="btn-secondary" data-action="cancel">Cancel</button>
+    </div>`;
+
+  // Nothing can be done on a page you can't open, so the boxes follow each other.
+  panel.addEventListener("change", ({ target }) => {
+    const boxes = [...panel.querySelectorAll(`input[data-page="${target.dataset.page}"]`)];
+    if (target.dataset.grant === "view") {
+      if (!target.checked) boxes.forEach((box) => (box.checked = false));
+    } else if (target.checked) {
+      boxes.find((box) => box.dataset.grant === "view").checked = true;
+    }
+  });
+  panel.querySelector('[data-action="cancel"]').addEventListener("click", page.closeForm);
+  panel.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const permissions = Object.fromEntries(
+      rows.map((row) => [
+        row.page,
+        [...panel.querySelectorAll(`input[data-page="${row.page}"]:checked`)].map((box) => box.dataset.grant),
+      ])
+    );
+    const submit = panel.querySelector('[type="submit"]');
+    submit.disabled = true;
+    try {
+      await Services.roles.setPermissions(role.id, permissions);
+      page.closeForm();
+      page.showInfo(`Saved what ${role.name} can do.`);
+    } catch (err) {
+      submit.disabled = false;
+      if (err.message === "Unauthorized") return;
+      const error = panel.querySelector('[data-part="permission-error"]');
+      error.textContent = err.message;
+      error.classList.remove("hidden");
+    }
+  });
+  page.showPanel(panel);
+}
+
+const BUILT_IN_ROLES = ["Admin", "User"]; // the server refuses to rename or delete these
+
+const rolesPage = createCrudPage($("view-roles"), {
+  title: "Roles",
+  description: "Create roles and choose what each can do on every page. Assign them under Users. Deleted roles can be restored.",
+  addLabel: "New role",
+  service: Services.roles,
+  showNew: "last",
+  headerActions: [printAction("roles")],
+  table: {
+    columns: [
+      { label: "Role", sortKey: "name", render: (r) => `<span class="font-medium">${escapeHtml(r.name)}</span>` },
+      { label: "Description", render: (r) => escapeHtml(r.description) },
+      createdColumn,
+      statusColumn,
+    ],
+    controls: [searchControl("Search roles")],
+    emptyText: "No roles yet.",
+  },
+  editable: isActive,
+  deletable: (r) => r.is_active && !BUILT_IN_ROLES.includes(r.name),
+  actions: [
+    {
+      name: "permissions",
+      label: "Permissions",
+      icon: "key",
+      visible: (r) => r.is_active && r.name !== "Admin", // Admin always has everything
+      onClick: openPermissions,
+    },
+    restoreAction(Services.roles),
+  ],
+  form: (role) => ({
+    title: role ? "Edit role" : "New role",
+    submitLabel: role ? "Save changes" : "Create role",
+    submitIcon: role ? "check-lg" : "plus-lg",
+    layout: "grid gap-4 sm:grid-cols-2",
+    fields: [
+      {
+        name: "name",
+        label: "Name",
+        maxLength: 50,
+        required: true,
+        requiredMessage: "Enter a role name.",
+        value: role?.name,
+        disabled: BUILT_IN_ROLES.includes(role?.name),
+      },
+      {
+        name: "description",
+        label: "Description",
+        maxLength: 255,
+        required: true,
+        requiredMessage: "Say what the role is for.",
+        value: role?.description,
+      },
+    ],
+  }),
+  onSaved: (saved, role, page) => {
+    if (!role) page.showInfo(`"${saved.name}" can't open anything yet. Use its key button to give it permissions.`);
+  },
+  confirmDelete: (r) =>
+    `Delete the "${r.name}" role? Anyone who has it loses access until you give them another or restore it.`,
+});
+
+// A deleted or restored page leaves or rejoins the sidebar at once.
+const thenRefreshAccess = (change) => async (id) => {
+  await change(id);
+  applyAccess(await Services.users.access());
+};
+
+const pagesPage = createReadOnlyTable($("view-pages"), {
+  title: "Pages",
+  description: "Every page of the app, and how often it is opened. A deleted page is hidden from everyone; its data is kept.",
+  fetchPage: Services.pages.page,
   columns: [
-    { label: "Name", sortKey: "name", render: (a) => `<span class="font-medium">${escapeHtml(fullNameOf(a))}</span>` },
-    { label: "Email", sortKey: "email", render: (a) => escapeHtml(a.email) },
-    { label: "Role", render: (a) => (a.role ? badge(a.role) : '<span class="text-slate-400">None</span>') },
-    createdColumn,
+    { label: "Page", sortKey: "name", render: (p) => `<span class="font-medium">${escapeHtml(p.name)}</span>` },
+    { label: "Times opened", align: "right", render: (p) => String(p.visits) },
+    {
+      label: "Last opened",
+      render: (p) =>
+        p.last_opened
+          ? `<span class="whitespace-nowrap text-slate-500">${utcDate(p.last_opened).toLocaleString()}</span>`
+          : '<span class="text-slate-400">Never</span>',
+    },
     statusColumn,
   ],
-  controls: [searchControl("Search accounts")],
-  emptyText: "No accounts yet.",
+  controls: [searchControl("Search pages")],
+  pageSizes: [10, 25, 50],
+  emptyText: "No pages yet.",
   softDelete: {
-    remove: Services.accounts.remove,
-    visible: (a) => a.id !== currentUser.id,
-    confirm: (a) => `Delete ${fullNameOf(a)}'s account (${a.email})? They will be signed out.`,
+    remove: thenRefreshAccess(Services.pages.remove),
+    restore: thenRefreshAccess(Services.pages.restore),
+    visible: (p) => !p.locked,
+    confirm: (p) => `Delete the ${p.name} page? Nobody can open it until you restore it.`,
   },
 });
 
@@ -1392,6 +1639,7 @@ function resetPages() {
   dashboardTable.reset();
   rolesPage.reset();
   accountsPage.reset();
+  pagesPage.reset();
   dashboardCards.reset();
   $("dashboard-cards").replaceChildren();
   summaryRequestId += 1;

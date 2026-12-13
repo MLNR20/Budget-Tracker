@@ -1,6 +1,6 @@
 from fastapi import APIRouter, HTTPException, status
 
-from dependencies import AuthSvc, ClientIp, CurrentUser, RoleSvc, UserRepo
+from dependencies import AuthSvc, ClientIp, CurrentUser, PermissionSvc, UserRepo
 from entities.user import User
 from schemas import (
     ChangePasswordRequest,
@@ -38,8 +38,8 @@ def read_me(current_user: CurrentUser):
 
 
 @router.get("/me/access", response_model=Access)
-def read_my_access(current_user: CurrentUser, roles: RoleSvc):
-    return Access(is_admin=roles.is_admin(current_user.id))
+def read_my_access(current_user: CurrentUser, permissions: PermissionSvc):
+    return permissions.access_for(current_user.id)
 
 
 @router.patch("/me", response_model=UserResponse)

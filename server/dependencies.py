@@ -15,7 +15,13 @@ from repositories.card_repository import CardRepository
 from repositories.password_reset_token_repository import PasswordResetTokenRepository
 from repositories import GoalBudgetRepository, GoalExpenseRepository, GoalRepository
 from repositories.recurring_transaction_repository import RecurringTransactionRepository
-from repositories import RoleRepository, UserRoleRepository
+from repositories import (
+    PageRepository,
+    PageVisitRepository,
+    RolePagePermissionRepository,
+    RoleRepository,
+    UserRoleRepository,
+)
 from repositories.refresh_token_repository import RefreshTokenRepository
 from repositories.transaction_repository import TransactionRepository
 from repositories.user_repository import UserRepository
@@ -29,6 +35,7 @@ from services import (
     CardService,
     ExpenseReportService,
     GoalService,
+    PermissionService,
     RecurringTransactionService,
     RoleService,
     TransactionService,
@@ -221,9 +228,12 @@ RoleSvc = Annotated[RoleService, Depends(get_role_service)]
 
 
 def get_account_service(
-    users: UserRepo, tokens: RefreshTokenRepo, roles: RoleSvc
+    users: UserRepo,
+    tokens: RefreshTokenRepo,
+    reset_tokens: PasswordResetTokenRepo,
+    roles: RoleSvc,
 ) -> AccountService:
-    return AccountService(users, tokens, roles)
+    return AccountService(users, tokens, reset_tokens, roles)
 
 
 AccountSvc = Annotated[AccountService, Depends(get_account_service)]
@@ -236,3 +246,34 @@ def require_admin(current_user: CurrentUser, roles: RoleSvc) -> User:
 
 
 AdminUser = Annotated[User, Depends(require_admin)]
+
+
+def build_permission_service(db: Session) -> PermissionService:
+    roles = RoleRepository(db)
+    return PermissionService(
+        PageRepository(db),
+        RolePagePermissionRepository(db),
+        PageVisitRepository(db),
+        roles,
+        RoleService(roles, UserRoleRepository(db)),
+    )
+
+
+def get_permission_service(db: DbSession) -> PermissionService:
+    return build_permission_service(db)
+
+
+PermissionSvc = Annotated[PermissionService, Depends(get_permission_service)]
+
+
+def allow(*grants: str):
+    """A route dependency: the user needs any one of `grants`, each written "page:action".
+
+    A route used by more than one page names each of them.
+    """
+
+    def check(current_user: CurrentUser, permissions: PermissionSvc) -> None:
+        if not permissions.allows(current_user.id, grants):
+            raise HTTPException(status.HTTP_403_FORBIDDEN, "You don't have permission to do that.")
+
+    return Depends(check)

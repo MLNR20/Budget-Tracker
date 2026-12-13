@@ -1,13 +1,13 @@
 from entities.role import ADMIN_ROLE, USER_ROLE, Role
 from entities.user_role import UserRole
 from repositories import RoleRepository, UserRoleRepository
-from schemas.access import RoleResponse
+from schemas.access import RoleCreate, RoleOption, RoleResponse, RoleUpdate
 from schemas.pagination import Page, PageParams
 from services.exceptions import BusinessRuleError, NotFoundError
 from services.pagination import paginate
 
 _BUILT_IN = {
-    ADMIN_ROLE: "Can see and delete roles and accounts.",
+    ADMIN_ROLE: "Manages users, roles and pages, and can use every page.",
     USER_ROLE: "Manages their own budgets and transactions.",
 }
 
@@ -51,11 +51,54 @@ class RoleService:
             self.roles, params, lambda rows: [RoleResponse.model_validate(r) for r in rows]
         )
 
-    def soft_delete(self, role_id: int) -> None:
+    def options(self) -> list[RoleOption]:
+        """The roles that can be assigned."""
+        rows = self.roles.list(limit=1000, order_by=(Role.name,), is_active=True)
+        return [RoleOption.model_validate(r) for r in rows]
+
+    def assignable(self, role_id: int) -> Role:
+        role = self.roles.get(role_id)
+        if role is None or not role.is_active:
+            raise BusinessRuleError("Choose a role that exists.")
+        return role
+
+    def _active(self, role_id: int) -> Role:
         role = self.roles.get(role_id)
         if role is None or not role.is_active:
             raise NotFoundError("Role not found")
-        if role.name == ADMIN_ROLE:
-            # Nobody could open these pages again.
-            raise BusinessRuleError("The Admin role can't be deleted.")
+        return role
+
+    def _check_name_is_free(self, name: str, role_id: int | None = None) -> None:
+        # Ignoring case: "admin" beside "Admin" would only confuse.
+        for other in self.roles.list(limit=1000):
+            if other.id != role_id and other.name.lower() == name.lower():
+                deleted = "" if other.is_active else " It was deleted: restore it instead."
+                raise BusinessRuleError(f'There is already a role called "{other.name}".{deleted}')
+
+    def create(self, data: RoleCreate) -> RoleResponse:
+        self._check_name_is_free(data.name)
+        role = self.roles.add(Role(name=data.name, description=data.description))
+        return RoleResponse.model_validate(role)
+
+    def update(self, role_id: int, data: RoleUpdate) -> RoleResponse:
+        role = self._active(role_id)
+        values = data.model_dump(exclude_none=True)
+        if "name" in values and values["name"] != role.name:
+            if role.name in _BUILT_IN:
+                raise BusinessRuleError(f"The {role.name} role can't be renamed.")
+            self._check_name_is_free(values["name"], role.id)
+        return RoleResponse.model_validate(self.roles.update(role, values))
+
+    def soft_delete(self, role_id: int) -> None:
+        """Accounts holding the role keep it, and have no access until given another."""
+        role = self._active(role_id)
+        if role.name in _BUILT_IN:
+            # Without Admin nobody could manage anything; without User new accounts could do nothing.
+            raise BusinessRuleError(f"The {role.name} role can't be deleted.")
         self.roles.update(role, {"is_active": False})
+
+    def restore(self, role_id: int) -> None:
+        role = self.roles.get(role_id)
+        if role is None or role.is_active:
+            raise NotFoundError("Deleted role not found")
+        self.roles.update(role, {"is_active": True})

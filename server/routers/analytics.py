@@ -3,14 +3,18 @@ from typing import Literal
 
 from fastapi import APIRouter, Query
 
-from dependencies import AnalyticsSvc, CurrentUser
+from dependencies import AnalyticsSvc, CurrentUser, allow
 from entities.transaction import TransactionType
 from schemas.analytics import AnalyticsResponse, GroupBy
 
 router = APIRouter(prefix="/analytics", tags=["analytics"])
 
 
-@router.get("", response_model=AnalyticsResponse)
+@router.get(
+    "",
+    response_model=AnalyticsResponse,
+    dependencies=[allow("dashboard:view", "transactions:view")],
+)
 def get_analytics(
     current_user: CurrentUser,
     service: AnalyticsSvc,

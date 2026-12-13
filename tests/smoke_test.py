@@ -7,6 +7,7 @@ machine:
 """
 import json
 import os
+import re
 import secrets
 import socket
 import subprocess
@@ -276,6 +277,182 @@ def check_password_change_and_deactivation():
     access = cookie = None
 
 
+def check_user_management():
+    """Users, roles, per-page permissions, soft delete and the page listener."""
+    global access, cookie
+    access = cookie = None
+
+    def register(name, ip):
+        email, password = f"{name}@example.com", secrets.token_urlsafe(16)
+        status, _, body = call("POST", "/users", {"first_name": name, "last_name": "Test",
+                                                  "email": email, "password": password},
+                               headers={"CF-Connecting-IP": ip})
+        check(f"register {name}", status == 201, body)
+        return email, password
+
+    def sign_in(email, password):
+        return call("POST", "/auth/login", form={"username": email, "password": password},
+                    headers={"CF-Connecting-IP": "203.0.113.40"})
+
+    def token_for(email, password):
+        return sign_in(email, password)[2].get("access_token")
+
+    def as_user(token, method, path, body=None):
+        global access
+        access = token
+        status, _, result = call(method, path, body)
+        return status, result
+
+    admin_email, admin_password = register("boss", "203.0.113.41")
+    granted = subprocess.run([sys.executable, "grant_admin.py", admin_email], cwd=SERVER,
+                             capture_output=True, text=True, env={**CLEAN, "DATABASE_URL": DB})
+    check("grant_admin for user management", granted.returncode == 0, granted.stderr[-500:])
+    admin = token_for(admin_email, admin_password)
+
+    def boss(method, path, body=None):
+        return as_user(admin, method, path, body)
+
+    html = (SERVER.parent / "client" / "index.html").read_text(encoding="utf-8")
+    in_client = set(re.findall(r'data-view="([a-z]+)"', html))
+    in_server = {p["key"] for p in boss("GET", "/pages/paged?page_size=100")[1]["items"]}
+    check("every page in the client is registered", in_client == in_server, in_client ^ in_server)
+
+    # A new account has the User role: every ordinary page, no admin page.
+    newcomer = token_for(*register("newcomer", "203.0.113.42"))
+    mine = as_user(newcomer, "GET", "/users/me/access")[1]
+    check("User role opens the ordinary pages",
+          mine["role"] == "User" and set(mine["permissions"]) ==
+          {"dashboard", "transactions", "recurring", "budgets", "cards", "goals", "profile"}, mine)
+    codes = [as_user(newcomer, "GET", p)[0] for p in
+             ("/accounts/paged", "/roles/paged", "/roles/options", "/pages/paged")]
+    check("User role can't open admin pages", codes == [403] * 4, codes)
+
+    # A new role can do nothing until it is given permissions.
+    status, role = boss("POST", "/roles", {"name": "Viewer", "description": "Looks only"})
+    check("create role", status == 201, role)
+    status, body = boss("POST", "/roles", {"name": "viewer", "description": "Again"})
+    check("role names are unique", status == 422, body)
+    status, person = boss("POST", "/accounts", {"first_name": "Vee", "last_name": "Test",
+                                                "email": "Viewer@Example.com",
+                                                "password": "temporary-pass-1", "role_id": role["id"]})
+    check("admin creates a user with a role",
+          status == 201 and person["role"] == "Viewer" and person["email"] == "viewer@example.com",
+          person)
+    status, body = boss("POST", "/accounts", {"first_name": "Vee", "last_name": "Again",
+                                              "email": "viewer@example.com",
+                                              "password": "temporary-pass-1", "role_id": role["id"]})
+    check("an email is used once", status == 422, body)
+    viewer = token_for("viewer@example.com", "temporary-pass-1")
+
+    def vee(method, path, body=None):
+        return as_user(viewer, method, path, body)
+
+    mine = vee("GET", "/users/me/access")[1]
+    check("a new role opens only the profile", list(mine["permissions"]) == ["profile"], mine)
+
+    # With no permissions, every data route refuses. New routes are caught by this too.
+    document = boss("GET", "/openapi.json")[1]
+    prefixes = ("/transactions", "/budgets", "/cards", "/recurring", "/goals", "/analytics",
+                "/reports", "/accounts", "/roles", "/pages")
+    open_routes = []
+    for path, operations in document["paths"].items():
+        if not path.startswith(prefixes) or path in ("/recurring/process", "/pages/{key}/visit"):
+            continue
+        for method in operations:
+            code = vee(method.upper(), re.sub(r"\{[a-z_]+\}", "1", path))[0]
+            if code != 403:
+                open_routes.append((method, path, code))
+    check("every data route needs a permission", not open_routes, open_routes)
+
+    def grant(permissions, role_id=None):
+        return boss("PUT", f"/roles/{role_id or role['id']}/permissions", {"permissions": permissions})
+
+    status, body = grant({"transactions": ["view"], "budgets": ["create"]})
+    check("set permissions", status == 204, body)
+    mine = vee("GET", "/users/me/access")[1]["permissions"]
+    check("another action brings view with it",
+          mine["transactions"] == ["view"] and mine["budgets"] == ["view", "create"], mine)
+
+    spend = {"description": "Tea", "amount": "20.00", "type": "expense", "category": "Food"}
+    codes = [vee("GET", "/transactions/paged")[0], vee("POST", "/transactions", spend)[0],
+             vee("GET", "/goals/paged")[0]]
+    check("view allows reading, not adding, and only that page", codes == [200, 403, 403], codes)
+    grant({"transactions": ["view", "create"]})
+    status, body = vee("POST", "/transactions", spend)
+    check("a new permission applies at once", status == 201, body)
+    check("pages left out of an update keep theirs", vee("GET", "/budgets/paged")[0] == 200)
+
+    for bad in ({"accounts": ["view"]}, {"profile": ["view"]}, {"nowhere": ["view"]},
+                {"dashboard": ["create"]}):
+        status, body = grant(bad)
+        check(f"can't grant {bad}", status == 422, (status, body))
+    ids = {r["name"]: r["id"] for r in boss("GET", "/roles/paged?page_size=100")[1]["items"]}
+    check("Admin's permissions are fixed", grant({"goals": []}, ids["Admin"])[0] == 422)
+    codes = [boss("DELETE", f"/roles/{ids[name]}")[0] for name in ("Admin", "User")]
+    check("built-in roles can't be deleted", codes == [422, 422], codes)
+    status, body = boss("PATCH", f"/roles/{ids['User']}", {"name": "Member"})
+    check("built-in roles can't be renamed", status == 422, body)
+
+    # Soft delete a page, then restore it.
+    pages = {p["key"]: p for p in boss("GET", "/pages/paged?page_size=100")[1]["items"]}
+    codes = [boss("DELETE", f"/pages/{pages[k]['id']}")[0] for k in ("accounts", "pages", "profile")]
+    check("locked pages can't be deleted", codes == [422] * 3, codes)
+    status, body = boss("DELETE", f"/pages/{pages['transactions']['id']}")
+    check("soft delete a page", status == 204, body)
+    codes = [vee("GET", "/transactions")[0], boss("GET", "/transactions")[0]]
+    check("a deleted page is closed to everyone", codes == [403, 403], codes)
+    check("and is gone from their access",
+          "transactions" not in boss("GET", "/users/me/access")[1]["permissions"])
+    status, body = boss("POST", f"/pages/{pages['transactions']['id']}/restore")
+    check("restore a page", status == 204 and vee("GET", "/transactions")[0] == 200, body)
+
+    # The page listener records what is opened, including what was refused.
+    status, body = vee("POST", "/pages/goals/visit")
+    check("a visit answers with the access", status == 200 and "goals" not in body["permissions"], body)
+    vee("POST", "/pages/transactions/visit")
+    check("unknown page", vee("POST", "/pages/nowhere/visit")[0] == 404)
+    seen = {p["key"]: p for p in boss("GET", "/pages/paged?page_size=100")[1]["items"]}
+    check("only allowed visits are counted",
+          seen["transactions"]["visits"] == 1 and seen["transactions"]["last_opened"]
+          and seen["goals"]["visits"] == 0, (seen["transactions"], seen["goals"]))
+
+    # Soft delete a role, then restore it.
+    status, body = boss("DELETE", f"/roles/{role['id']}")
+    check("soft delete a role", status == 204, body)
+    codes = [vee("GET", "/transactions")[0], vee("GET", "/users/me")[0]]
+    check("its accounts lose access but stay signed in", codes == [403, 200], codes)
+    status, body = boss("POST", f"/roles/{role['id']}/restore")
+    check("restore a role", status == 204 and vee("GET", "/transactions")[0] == 200, body)
+
+    # Assign another role.
+    status, body = boss("PATCH", f"/accounts/{person['id']}", {"role_id": ids["User"]})
+    check("assign a role", status == 200 and body["role"] == "User"
+          and vee("GET", "/goals/paged")[0] == 200, body)
+    status, body = boss("PATCH", f"/accounts/{person['id']}", {"password": "another-pass-1"})
+    check("an admin can't set an existing password", status == 422, body)
+    status, body = boss("PATCH", f"/accounts/{person['id']}", {"email": admin_email})
+    check("can't take another account's email", status == 422, body)
+
+    me = boss("GET", "/users/me")[1]
+    status, body = boss("PATCH", f"/accounts/{me['id']}", {"role_id": ids["User"]})
+    check("can't change your own role", status == 422, body)
+    check("can't delete yourself", boss("DELETE", f"/accounts/{me['id']}")[0] == 422)
+
+    # Soft delete an account, then restore it.
+    status, body = boss("DELETE", f"/accounts/{person['id']}")
+    codes = [vee("GET", "/users/me")[0], sign_in("viewer@example.com", "temporary-pass-1")[0]]
+    check("a deleted account is locked out", status == 204 and codes == [401, 401], (status, codes))
+    status, body = boss("PATCH", f"/accounts/{person['id']}", {"first_name": "Gone"})
+    check("a deleted account can't be edited", status == 404, body)
+    status, body = boss("POST", f"/accounts/{person['id']}/restore")
+    check("restore an account",
+          status == 204 and sign_in("viewer@example.com", "temporary-pass-1")[0] == 200, body)
+    for path in ("/roles/pdf", "/accounts/pdf"):
+        status, body = boss("GET", path)
+        check(f"GET {path}", status == 200 and body[:4] == b"%PDF", status)
+    access = cookie = None
+
+
 def check_rate_limits():
     """Run last: it deliberately uses up limits. Each block gets its own addresses."""
 
@@ -348,6 +525,7 @@ def main():
                 run_checks()
                 check_account_changes()
                 check_password_change_and_deactivation()
+                check_user_management()
                 check_rate_limits()
             except Exception as error:
                 check("test run completed", False, repr(error))

@@ -1,12 +1,14 @@
 from datetime import datetime
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, EmailStr, Field
 
 
 class Access(BaseModel):
-    """What the signed-in user may open."""
+    """What the signed-in user may open and do."""
 
     is_admin: bool
+    role: str | None  # None when the user's role has been deleted
+    permissions: dict[str, list[str]]  # page key -> actions; a page not listed can't be opened
 
 
 class RoleResponse(BaseModel):
@@ -19,6 +21,43 @@ class RoleResponse(BaseModel):
     is_active: bool
 
 
+class RoleOption(BaseModel):
+    """A role that can be assigned, for dropdowns."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    name: str
+
+
+class RoleCreate(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True)
+
+    name: str = Field(min_length=1, max_length=50)
+    description: str = Field(min_length=1, max_length=255)
+
+
+class RoleUpdate(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True)
+
+    name: str | None = Field(default=None, min_length=1, max_length=50)
+    description: str | None = Field(default=None, min_length=1, max_length=255)
+
+
+class RolePermission(BaseModel):
+    """One row of a role's permission grid."""
+
+    page: str
+    name: str
+    actions: list[str]  # what can be granted on this page
+    granted: list[str]
+    page_active: bool
+
+
+class RolePermissionsUpdate(BaseModel):
+    permissions: dict[str, list[str]]  # page key -> actions granted
+
+
 class AccountResponse(BaseModel):
     """An account as an administrator sees it. Never includes the password hash."""
 
@@ -29,3 +68,32 @@ class AccountResponse(BaseModel):
     role: str | None  # None when the account's role has been deleted
     date_created: datetime
     is_active: bool
+
+
+class AccountCreate(BaseModel):
+    first_name: str = Field(min_length=1, max_length=50)
+    last_name: str = Field(min_length=1, max_length=50)
+    email: EmailStr
+    password: str = Field(min_length=8, max_length=128)
+    role_id: int
+
+
+class AccountUpdate(BaseModel):
+    """An administrator can't set the password of an existing account: the owner resets it."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    first_name: str | None = Field(default=None, min_length=1, max_length=50)
+    last_name: str | None = Field(default=None, min_length=1, max_length=50)
+    email: EmailStr | None = None
+    role_id: int | None = None
+
+
+class PageResponse(BaseModel):
+    id: int
+    key: str
+    name: str
+    locked: bool  # can't be deleted
+    is_active: bool
+    visits: int
+    last_opened: datetime | None

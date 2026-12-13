@@ -5,9 +5,12 @@ from repositories.card_repository import CardRepository
 from repositories.goal_budget_repository import GoalBudgetRepository
 from repositories.goal_expense_repository import GoalExpenseRepository
 from repositories.goal_repository import GoalRepository
+from repositories.page_repository import PageRepository
+from repositories.page_visit_repository import PageVisitRepository
 from repositories.password_reset_token_repository import PasswordResetTokenRepository
 from repositories.recurring_transaction_repository import RecurringTransactionRepository
 from repositories.refresh_token_repository import RefreshTokenRepository
+from repositories.role_page_permission_repository import RolePagePermissionRepository
 from repositories.role_repository import RoleRepository
 from repositories.transaction_repository import TransactionRepository
 from repositories.user_repository import UserRepository
@@ -21,9 +24,12 @@ __all__ = [
     "GoalBudgetRepository",
     "GoalExpenseRepository",
     "GoalRepository",
+    "PageRepository",
+    "PageVisitRepository",
     "PasswordResetTokenRepository",
     "RecurringTransactionRepository",
     "RefreshTokenRepository",
+    "RolePagePermissionRepository",
     "RoleRepository",
     "TransactionRepository",
     "UserRepository",

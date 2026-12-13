@@ -2,7 +2,7 @@ from datetime import date
 
 from fastapi import APIRouter, Query, Response
 
-from dependencies import CurrentUser, ExpenseReportSvc
+from dependencies import CurrentUser, ExpenseReportSvc, allow
 from services.reports import ExpenseReportType
 
 router = APIRouter(prefix="/reports", tags=["reports"])
@@ -12,6 +12,7 @@ router = APIRouter(prefix="/reports", tags=["reports"])
     "/expenses/pdf",
     response_class=Response,
     responses={200: {"content": {"application/pdf": {}}}},
+    dependencies=[allow("transactions:view")],
 )
 def download_expense_pdf(
     current_user: CurrentUser,

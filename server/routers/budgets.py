@@ -1,6 +1,6 @@
 from fastapi import APIRouter, Query, status
 
-from dependencies import BudgetSvc, CurrentUser, Paging
+from dependencies import BudgetSvc, CurrentUser, Paging, allow
 from schemas import (
     BudgetCreate,
     BudgetOption,
@@ -13,12 +13,18 @@ from schemas import (
 router = APIRouter(prefix="/budgets", tags=["budgets"])
 
 
-@router.post("", response_model=BudgetResponse, status_code=status.HTTP_201_CREATED)
+@router.post(
+    "", response_model=BudgetResponse, status_code=status.HTTP_201_CREATED,
+    dependencies=[allow("budgets:create")],
+)
 def create_budget(data: BudgetCreate, current_user: CurrentUser, service: BudgetSvc):
     return service.create(current_user.id, data)
 
 
-@router.get("", response_model=list[BudgetResponse])
+@router.get(
+    "", response_model=list[BudgetResponse],
+    dependencies=[allow("budgets:view", "cards:view", "goals:view")],
+)
 def list_budgets(
     current_user: CurrentUser,
     service: BudgetSvc,
@@ -28,31 +34,37 @@ def list_budgets(
     return service.list(current_user.id, skip=skip, limit=limit)
 
 
-@router.get("/paged", response_model=Page[BudgetWithCards])
+@router.get("/paged", response_model=Page[BudgetWithCards], dependencies=[allow("budgets:view")])
 def page_budgets(current_user: CurrentUser, service: BudgetSvc, paging: Paging):
     """Each budget comes with its cards. `sort_by`: name, amount or date."""
     return service.page(current_user.id, paging)
 
 
-@router.get("/options", response_model=list[BudgetOption])
+@router.get(
+    "/options", response_model=list[BudgetOption],
+    dependencies=[allow("budgets:view", "cards:view", "goals:view")],
+)
 def budget_options(current_user: CurrentUser, service: BudgetSvc):
     """All budgets in brief, for dropdowns."""
     return service.options(current_user.id)
 
 
-@router.get("/{budget_id}", response_model=BudgetResponse)
+@router.get("/{budget_id}", response_model=BudgetResponse, dependencies=[allow("budgets:view")])
 def read_budget(budget_id: int, current_user: CurrentUser, service: BudgetSvc):
     return service.get(budget_id, current_user.id)
 
 
-@router.patch("/{budget_id}", response_model=BudgetResponse)
+@router.patch("/{budget_id}", response_model=BudgetResponse, dependencies=[allow("budgets:edit")])
 def update_budget(
     budget_id: int, data: BudgetUpdate, current_user: CurrentUser, service: BudgetSvc
 ):
     return service.update(budget_id, current_user.id, data)
 
 
-@router.delete("/{budget_id}", status_code=status.HTTP_204_NO_CONTENT)
+@router.delete(
+    "/{budget_id}", status_code=status.HTTP_204_NO_CONTENT,
+    dependencies=[allow("budgets:delete")],
+)
 def delete_budget(budget_id: int, current_user: CurrentUser, service: BudgetSvc):
     """Hard delete. The budget's cards are deleted with it."""
     service.delete(budget_id, current_user.id)
