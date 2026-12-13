@@ -34,7 +34,7 @@ port 2525 (Brevo, Mailgun and SendGrid do).
 
 Tables are created on first start.
 
-## 3. Connect the pipeline
+## 3. How deploys happen
 
 `.github/workflows/ci-cd.yml` runs on every push and on pull requests to `main`:
 
@@ -42,16 +42,10 @@ Tables are created on first start.
    against PostgreSQL.
 2. **Docker image:** builds and starts it with `docker-compose.yml` and checks that it serves the
    app.
-3. **Deploy to Render:** only for `main`, and only after both pass.
 
-Render's automatic deploys are off, so connect the last job once:
-
-1. In the Render service, open **Settings** and copy the **Deploy Hook** URL.
-2. In the GitHub repository, open **Settings > Secrets and variables > Actions** and add it as a
-   repository secret named `RENDER_DEPLOY_HOOK_URL`.
-
-Treat that URL like a password: anyone who has it can trigger a deploy. Until the secret exists,
-the deploy job passes with a warning and deploys nothing.
+Render deploys a push to `main` by itself once those checks pass, so GitHub needs no secret. The
+setting comes from `render.yaml` (`autoDeployTrigger: checksPass`). In the Render service, check
+that **Settings > Auto-Deploy** reads **After CI Checks Pass**, and set it there if it doesn't.
 
 ## 4. Make the first admin
 

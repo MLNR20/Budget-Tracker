@@ -53,22 +53,3 @@ jobs:
       - name: Container logs
         if: failure()
         run: docker compose logs
-
-  deploy:
-    name: Deploy to Render
-    needs: [test, image]
-    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
-    runs-on: ubuntu-latest
-    concurrency: production
-    environment: production
-    steps:
-      - name: Trigger the Render deploy hook
-        env:
-          HOOK: ${{ secrets.RENDER_DEPLOY_HOOK_URL }}
-        run: |
-          if [ -z "$HOOK" ]; then
-            echo "::warning::RENDER_DEPLOY_HOOK_URL is not set, so nothing was deployed. See DEPLOY.md."
-            exit 0
-          fi
-          curl -fsS -X POST "$HOOK&ref=$GITHUB_SHA" > /dev/null
-          echo "Render is deploying $GITHUB_SHA."

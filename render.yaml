@@ -6,8 +6,9 @@ services:
     plan: free
     region: singapore
     healthCheckPath: /health
-    # The CI/CD pipeline deploys, once the tests pass (.github/workflows/ci-cd.yml).
-    autoDeployTrigger: "off"
+    # Render deploys a push to main once every GitHub check on it has passed
+    # (.github/workflows/ci-cd.yml).
+    autoDeployTrigger: checksPass
     envVars:
       # sync: false means Render asks for the value when the Blueprint is first applied.
       - key: DATABASE_URL
