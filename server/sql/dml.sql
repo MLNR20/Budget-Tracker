@@ -101,6 +101,32 @@ WHERE name = 'Groceries'
 
 
 -- ============================================================================
+-- 3b. banks  (the banks a user keeps money in)
+-- ============================================================================
+
+-- A user can't have two banks with the same name (ignoring case); the API checks this.
+-- icon is a Bootstrap Icons name without the "bi-" prefix.
+INSERT INTO banks (user_id, name, icon, date_created, date_updated, is_active)
+SELECT id, 'BDO', 'bank', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, TRUE
+FROM users
+WHERE email = 'sample.user@example.com';
+
+SELECT id, name, icon
+FROM banks
+WHERE user_id = (SELECT id FROM users WHERE email = 'sample.user@example.com')
+ORDER BY name;
+
+UPDATE banks
+SET name = 'BPI', icon = 'briefcase', date_updated = CURRENT_TIMESTAMP
+WHERE name = 'BDO'
+  AND user_id = (SELECT id FROM users WHERE email = 'sample.user@example.com');
+
+DELETE FROM banks
+WHERE name = 'BPI'
+  AND user_id = (SELECT id FROM users WHERE email = 'sample.user@example.com');
+
+
+-- ============================================================================
 -- 4. transactions  (date_created is the transaction date)
 -- ============================================================================
 

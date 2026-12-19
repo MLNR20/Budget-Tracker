@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 from config import CLIENT_IP_HEADER
 from database import get_db
 from entities.user import User
+from repositories.bank_repository import BankRepository
 from repositories.budget_repository import BudgetRepository
 from repositories.card_repository import CardRepository
 from repositories.password_reset_token_repository import PasswordResetTokenRepository
@@ -31,6 +32,7 @@ from services import (
     AccountService,
     AnalyticsService,
     AuthService,
+    BankService,
     BudgetService,
     CardService,
     ExpenseReportService,
@@ -200,6 +202,13 @@ def get_card_service(cards: CardRepo, budgets: BudgetRepo) -> CardService:
 
 BudgetSvc = Annotated[BudgetService, Depends(get_budget_service)]
 CardSvc = Annotated[CardService, Depends(get_card_service)]
+
+
+def get_bank_service(db: DbSession) -> BankService:
+    return BankService(BankRepository(db))
+
+
+BankSvc = Annotated[BankService, Depends(get_bank_service)]
 
 
 def get_current_user(token: Annotated[str, Depends(oauth2_scheme)], users: UserRepo) -> User:

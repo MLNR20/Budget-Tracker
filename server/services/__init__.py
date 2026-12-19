@@ -1,6 +1,7 @@
 from services.account_service import AccountService
 from services.analytics_service import AnalyticsService
 from services.auth_service import AuthService, TokenPair
+from services.bank_service import BankService
 from services.budget_service import BudgetService
 from services.card_service import CardService
 from services.exceptions import (
@@ -22,6 +23,7 @@ __all__ = [
     "AnalyticsService",
     "AuthService",
     "AuthenticationError",
+    "BankService",
     "BudgetService",
     "BusinessRuleError",
     "CardService",

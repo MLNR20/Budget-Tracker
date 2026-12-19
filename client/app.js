@@ -400,6 +400,7 @@ function showView(name) {
     catchUpRecurring().then((created) => { if (created) refreshTransactions(); });
   }
   if (name === "cards") loadCardsView();
+  if (name === "banks") banksPage.load();
   if (name === "recurring") loadRecurring();
   if (name === "goals") {
     goalsState.openId = null; // always land on the list

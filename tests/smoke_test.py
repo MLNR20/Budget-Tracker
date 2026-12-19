@@ -120,6 +120,22 @@ def run_checks():
 
     budget = post("budget", "/budgets", {"name": "Food", "current_amount": "5000.00"})
     post("card", "/cards", {"budget_id": budget["id"], "name": "Lunch", "amount": "1000.00"})
+    bank = post("bank", "/banks", {"name": "  BDO  ", "icon": "briefcase"})
+    check("bank name is trimmed", bank["name"] == "BDO", bank)
+    status, _, body = call("POST", "/banks", {"name": "bdo"})
+    check("a bank name is used once per user", status == 422, body)
+    status, _, body = call("PATCH", f"/banks/{bank['id']}", {"name": "BPI"})
+    check("update bank", status == 200 and body["name"] == "BPI" and body["icon"] == "briefcase", body)
+    status, _, body = call("GET", f"/banks/{bank['id']}")
+    check("read bank", status == 200 and body["name"] == "BPI", body)
+    status, _, body = call("GET", "/banks/paged?search=bp&sort_by=name")
+    check("search banks", status == 200 and body["total"] == 1, body)
+    status, _, body = call("GET", "/banks/paged?sort_by=nope")
+    check("banks reject an unknown sort", status == 422, body)
+    status, _, body = call("DELETE", f"/banks/{bank['id']}")
+    check("delete bank", status == 204, body)
+    status, _, body = call("GET", f"/banks/{bank['id']}")
+    check("deleted bank is gone", status == 404, body)
     post("transaction", "/transactions",
          {"description": "Rice", "amount": "120.50", "type": "expense", "category": "Food"})
     post("recurring", "/recurring", {"description": "Rent", "amount": "10.00", "type": "expense",
@@ -322,7 +338,8 @@ def check_user_management():
     mine = as_user(newcomer, "GET", "/users/me/access")[1]
     check("User role opens the ordinary pages",
           mine["role"] == "User" and set(mine["permissions"]) ==
-          {"dashboard", "transactions", "recurring", "budgets", "cards", "goals", "profile"}, mine)
+          {"dashboard", "transactions", "recurring", "budgets", "cards", "banks", "goals",
+           "profile"}, mine)
     codes = [as_user(newcomer, "GET", p)[0] for p in
              ("/accounts/paged", "/roles/paged", "/roles/options", "/pages/paged")]
     check("User role can't open admin pages", codes == [403] * 4, codes)
@@ -352,7 +369,7 @@ def check_user_management():
 
     # With no permissions, every data route refuses. New routes are caught by this too.
     document = boss("GET", "/openapi.json")[1]
-    prefixes = ("/transactions", "/budgets", "/cards", "/recurring", "/goals", "/analytics",
+    prefixes = ("/transactions", "/budgets", "/cards", "/banks", "/recurring", "/goals", "/analytics",
                 "/reports", "/accounts", "/roles", "/pages")
     open_routes = []
     for path, operations in document["paths"].items():

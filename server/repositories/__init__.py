@@ -1,4 +1,5 @@
 from repositories.audit_log_repository import AuditLogRepository
+from repositories.bank_repository import BankRepository
 from repositories.base import BaseRepository
 from repositories.budget_repository import BudgetRepository
 from repositories.card_repository import CardRepository
@@ -18,6 +19,7 @@ from repositories.user_role_repository import UserRoleRepository
 
 __all__ = [
     "AuditLogRepository",
+    "BankRepository",
     "BaseRepository",
     "BudgetRepository",
     "CardRepository",

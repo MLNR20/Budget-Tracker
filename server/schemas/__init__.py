@@ -1,3 +1,4 @@
+from schemas.bank import BankCreate, BankResponse, BankUpdate
 from schemas.budget import BudgetCreate, BudgetOption, BudgetResponse, BudgetUpdate
 from schemas.card import BudgetWithCards, CardCreate, CardResponse, CardUpdate, CardWithBudget
 from schemas.pagination import Page, PageParams, SortDirection
@@ -20,6 +21,9 @@ from schemas.user import (
 )
 
 __all__ = [
+    "BankCreate",
+    "BankResponse",
+    "BankUpdate",
     "BudgetCreate",
     "BudgetOption",
     "BudgetWithCards",

@@ -15,6 +15,7 @@ from routers import (
     accounts,
     analytics,
     auth,
+    banks,
     budgets,
     cards,
     goals,
@@ -89,6 +90,7 @@ app.include_router(auth.router)
 app.include_router(users.router)
 app.include_router(budgets.router)
 app.include_router(cards.router)
+app.include_router(banks.router)
 app.include_router(transactions.router)
 app.include_router(recurring.router)
 app.include_router(goals.router)

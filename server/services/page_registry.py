@@ -29,6 +29,7 @@ PAGES: tuple[PageSpec, ...] = (
     PageSpec("recurring", "Recurring"),
     PageSpec("budgets", "Budgets"),
     PageSpec("cards", "Cards"),
+    PageSpec("banks", "Banks"),
     PageSpec("goals", "Goals"),
     PageSpec("accounts", "Users", admin_only=True),
     PageSpec("roles", "Roles", admin_only=True),
