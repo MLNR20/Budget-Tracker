@@ -4,7 +4,7 @@ from entities.bank import Bank
 from repositories import BankRepository
 from schemas import BankCreate, BankResponse, BankUpdate, Page, PageParams
 from services.exceptions import BusinessRuleError, NotFoundError
-from services.pagination import paginate
+from services.pagination import PaginationService
 
 
 class BankService:
@@ -25,12 +25,7 @@ class BankService:
         )
 
     def page(self, user_id: int, params: PageParams) -> Page[BankResponse]:
-        return paginate(
-            self.banks,
-            params,
-            lambda rows: [BankResponse.model_validate(bank) for bank in rows],
-            user_id=user_id,
-        )
+        return PaginationService(self.banks, BankResponse).page(params, user_id=user_id)
 
     def create(self, user_id: int, data: BankCreate) -> Bank:
         self._ensure_name_free(user_id, data.name)

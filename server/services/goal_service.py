@@ -27,7 +27,7 @@ from schemas.goal import (
 )
 from services.clock import local_today
 from services.exceptions import BusinessRuleError, NotFoundError
-from services.pagination import paginate
+from services.pagination import PaginationService
 
 ZERO = Decimal("0.00")
 CENT = Decimal("0.01")
@@ -95,8 +95,7 @@ class GoalService:
     def page(
         self, user_id: int, params: PageParams, is_achieved: bool | None = None
     ) -> Page[GoalResponse]:
-        return paginate(
-            self.goals,
+        return PaginationService(self.goals).page(
             params,
             lambda rows: self._responses(rows, user_id),
             user_id=user_id,

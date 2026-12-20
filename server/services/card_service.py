@@ -6,7 +6,7 @@ from entities.card import Card
 from repositories import BudgetRepository, CardRepository
 from schemas import CardCreate, CardResponse, CardUpdate, CardWithBudget, Page, PageParams
 from services.exceptions import BusinessRuleError, NotFoundError
-from services.pagination import paginate
+from services.pagination import PaginationService
 
 
 class CardService:
@@ -43,7 +43,9 @@ class CardService:
                 )
             return items
 
-        return paginate(self.cards, params, with_budget, user_id=user_id, budget_id=budget_id)
+        return PaginationService(self.cards).page(
+            params, with_budget, user_id=user_id, budget_id=budget_id
+        )
 
     def create(self, user_id: int, data: CardCreate) -> Card:
         budget = self.budgets.get_for_user(data.budget_id, user_id)

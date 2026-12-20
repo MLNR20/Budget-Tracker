@@ -4,7 +4,7 @@ from schemas.access import AccountCreate, AccountResponse, AccountUpdate
 from schemas.pagination import Page, PageParams
 from security import hash_password
 from services.exceptions import BusinessRuleError, NotFoundError
-from services.pagination import paginate
+from services.pagination import PaginationService
 from services.role_service import RoleService
 
 
@@ -35,7 +35,7 @@ class AccountService:
         )
 
     def page(self, params: PageParams) -> Page[AccountResponse]:
-        return paginate(self.users, params, lambda rows: [self._response(u) for u in rows])
+        return PaginationService(self.users).page(params, lambda rows: [self._response(u) for u in rows])
 
     def _active(self, account_id: int) -> User:
         account = self.users.get(account_id)

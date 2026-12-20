@@ -13,6 +13,7 @@ from services.exceptions import (
 )
 from services.expense_report_service import ExpenseReportService
 from services.goal_service import GoalService
+from services.pagination import PaginationService
 from services.permission_service import PermissionService
 from services.recurring_service import RecurringTransactionService
 from services.role_service import RoleService
@@ -30,6 +31,7 @@ __all__ = [
     "ExpenseReportService",
     "GoalService",
     "NotFoundError",
+    "PaginationService",
     "PermissionService",
     "RateLimitError",
     "RecurringTransactionService",

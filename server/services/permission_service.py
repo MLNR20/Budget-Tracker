@@ -12,7 +12,7 @@ from schemas.pagination import Page as ResultPage
 from schemas.pagination import PageParams
 from services.exceptions import BusinessRuleError, NotFoundError
 from services.page_registry import ACTIONS, PAGES, PAGES_BY_KEY, PageSpec
-from services.pagination import paginate
+from services.pagination import PaginationService
 from services.role_service import RoleService
 
 
@@ -175,7 +175,7 @@ class PermissionService:
                 )
             return result
 
-        return paginate(self.pages, params, with_stats)
+        return PaginationService(self.pages).page(params, with_stats)
 
     def soft_delete_page(self, page_id: int) -> None:
         page = self.pages.get(page_id)

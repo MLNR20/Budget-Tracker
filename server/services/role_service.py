@@ -4,7 +4,7 @@ from repositories import RoleRepository, UserRoleRepository
 from schemas.access import RoleCreate, RoleOption, RoleResponse, RoleUpdate
 from schemas.pagination import Page, PageParams
 from services.exceptions import BusinessRuleError, NotFoundError
-from services.pagination import paginate
+from services.pagination import PaginationService
 
 _BUILT_IN = {
     ADMIN_ROLE: "Manages users, roles and pages, and can use every page.",
@@ -47,9 +47,7 @@ class RoleService:
         return self.role_of(user_id) == ADMIN_ROLE
 
     def page(self, params: PageParams) -> Page[RoleResponse]:
-        return paginate(
-            self.roles, params, lambda rows: [RoleResponse.model_validate(r) for r in rows]
-        )
+        return PaginationService(self.roles, RoleResponse).page(params)
 
     def options(self) -> list[RoleOption]:
         """The roles that can be assigned."""

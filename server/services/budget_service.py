@@ -14,7 +14,7 @@ from schemas import (
     PageParams,
 )
 from services.exceptions import BusinessRuleError, NotFoundError
-from services.pagination import paginate
+from services.pagination import PaginationService
 
 ZERO = Decimal("0.00")
 
@@ -51,7 +51,7 @@ class BudgetService:
                 )
             return items
 
-        return paginate(self.budgets, params, with_cards, user_id=user_id)
+        return PaginationService(self.budgets).page(params, with_cards, user_id=user_id)
 
     def options(self, user_id: int):
         """Every budget in brief: what's split into cards and which goal it funds."""

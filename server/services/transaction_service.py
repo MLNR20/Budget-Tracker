@@ -12,7 +12,7 @@ from schemas import (
     TransactionUpdate,
 )
 from services.exceptions import NotFoundError
-from services.pagination import paginate
+from services.pagination import PaginationService
 
 ZERO = Decimal("0.00")
 
@@ -31,13 +31,8 @@ class TransactionService:
         type: TransactionType | None = None,
         category: str | None = None,
     ) -> Page[TransactionResponse]:
-        return paginate(
-            self.transactions,
-            params,
-            lambda rows: [TransactionResponse.model_validate(t) for t in rows],
-            user_id=user_id,
-            type=type,
-            category=category,
+        return PaginationService(self.transactions, TransactionResponse).page(
+            params, user_id=user_id, type=type, category=category
         )
 
     def summary(self, user_id: int) -> TransactionSummary:
