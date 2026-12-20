@@ -164,7 +164,8 @@ def run_checks():
         status, _, body = call("GET", path)
         check(f"GET {path}", status == 200, body)
 
-    post("forgot password", "/auth/forgot-password", {"email": email}, expected=200)
+    reply = post("forgot password", "/auth/forgot-password", {"email": email}, expected=200)
+    check("production never returns the reset token", "reset_token" not in reply, reply)
     time.sleep(1)  # the email is handled after the response
     post("logout", "/auth/logout", expected=204)
 

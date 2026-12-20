@@ -58,6 +58,10 @@ class Message(BaseModel):
     detail: str
 
 
+class ForgotPasswordResponse(Message):
+    reset_token: str | None = None  # development without SMTP only, never in production
+
+
 class Token(BaseModel):
     """Body of login/refresh responses. The refresh token is NOT here: it is an HttpOnly cookie."""
 

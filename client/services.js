@@ -24,6 +24,13 @@ function resourceService(path) {
 }
 
 const Services = {
+  // Forgot / reset password, for someone who is not signed in.
+  auth: {
+    // { detail }, plus reset_token in development without SMTP.
+    forgotPassword: (email) =>
+      api("/auth/forgot-password", { method: "POST", auth: false, json: { email } }),
+    resetPassword: (data) => api("/auth/reset-password", { method: "POST", auth: false, json: data }),
+  },
   users: {
     me: () => api("/users/me"),
     access: () => api("/users/me/access"), // { is_admin, role, permissions }

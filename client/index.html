@@ -105,26 +105,49 @@
               <input id="last-name" type="text" autocomplete="family-name" class="input" />
             </div>
           </div>
-          <div id="email-field">
+          <div>
             <label for="email" class="label">Email</label>
             <input id="email" type="email" autocomplete="email" class="input" />
           </div>
-          <div id="password-field">
+          <div>
             <div class="flex items-baseline justify-between">
-              <label id="password-label" for="password" class="label">Password</label>
+              <label for="password" class="label">Password</label>
               <button type="button" id="forgot-link" class="mb-1 text-xs text-blue-600 hover:underline">Forgot password?</button>
             </div>
             <input id="password" type="password" minlength="8" class="input" />
             <p id="password-hint" class="mt-1 hidden text-xs text-slate-500">At least 8 characters.</p>
           </div>
-          <div id="confirm-field" class="hidden">
-            <label for="confirm-password" class="label">Confirm new password</label>
-            <input id="confirm-password" type="password" autocomplete="new-password" class="input" />
-          </div>
+          <!-- Messages for whichever form is showing: setAuthMode() moves them above its button -->
           <p id="auth-error" class="hidden rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700" role="alert"></p>
           <p id="auth-info" class="hidden rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-700" role="status"></p>
           <button id="auth-submit" type="submit" class="btn-primary w-full">Log in</button>
-          <button type="button" id="back-to-login" class="hidden w-full text-center text-sm text-slate-600 hover:underline">
+        </form>
+
+        <!-- Forgot password -->
+        <form id="forgot-form" novalidate class="hidden space-y-4">
+          <div>
+            <label for="forgot-email" class="label">Email</label>
+            <input id="forgot-email" type="email" autocomplete="email" class="input" />
+          </div>
+          <button type="submit" class="btn-primary w-full">Send reset link</button>
+          <button type="button" class="back-to-login w-full text-center text-sm text-slate-600 hover:underline">
+            <i class="bi bi-arrow-left mr-1"></i>Back to log in
+          </button>
+        </form>
+
+        <!-- New password, reached with a reset token -->
+        <form id="reset-form" novalidate class="hidden space-y-4">
+          <div>
+            <label for="new-password" class="label">New password</label>
+            <input id="new-password" type="password" autocomplete="new-password" class="input" />
+            <p class="mt-1 text-xs text-slate-500">At least 8 characters.</p>
+          </div>
+          <div>
+            <label for="confirm-password" class="label">Confirm new password</label>
+            <input id="confirm-password" type="password" autocomplete="new-password" class="input" />
+          </div>
+          <button type="submit" class="btn-primary w-full">Set new password</button>
+          <button type="button" class="back-to-login w-full text-center text-sm text-slate-600 hover:underline">
             <i class="bi bi-arrow-left mr-1"></i>Back to log in
           </button>
         </form>

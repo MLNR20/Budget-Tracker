@@ -37,6 +37,7 @@ from services import (
     CardService,
     ExpenseReportService,
     GoalService,
+    PasswordResetService,
     PermissionService,
     RecurringTransactionService,
     RoleService,
@@ -139,6 +140,15 @@ def get_auth_service(
 
 
 AuthSvc = Annotated[AuthService, Depends(get_auth_service)]
+
+
+def get_password_reset_service(
+    users: UserRepo, tokens: RefreshTokenRepo, reset_tokens: PasswordResetTokenRepo
+) -> PasswordResetService:
+    return PasswordResetService(users, tokens, reset_tokens)
+
+
+PasswordResetSvc = Annotated[PasswordResetService, Depends(get_password_reset_service)]
 
 
 def get_transaction_repository(db: DbSession) -> TransactionRepository:

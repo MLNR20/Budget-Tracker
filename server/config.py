@@ -57,13 +57,17 @@ CORS_ORIGINS: list[str] = [
     if origin.strip()
 ]
 
-# Outgoing email (for reset links). If SMTP_HOST is empty, emails are NOT sent. In development the
-# reset link is written to the server log instead; in production it is never logged.
+# Outgoing email (for reset links). If SMTP_HOST is empty, emails are NOT sent.
 SMTP_HOST: str = os.environ.get("SMTP_HOST", "")
 SMTP_PORT: int = int(os.environ.get("SMTP_PORT", "587"))
 SMTP_USER: str = os.environ.get("SMTP_USER", "")
 SMTP_PASSWORD: str = os.environ.get("SMTP_PASSWORD", "")
 SMTP_FROM: str = os.environ.get("SMTP_FROM", "") or SMTP_USER or "no-reply@budget-tracker.local"
+
+# Development without SMTP: "forgot password" hands the reset token back to the browser, which goes
+# straight to the new-password screen. Anyone who knows an email could take over that account this
+# way, so it is never on in production.
+RESET_WITHOUT_EMAIL: bool = not PRODUCTION and not SMTP_HOST
 
 # A request header in which the host's edge puts the visitor's address, for rate limiting. Without it
 # the last X-Forwarded-For entry is used.

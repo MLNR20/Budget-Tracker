@@ -128,19 +128,13 @@ const AUTH_HEADINGS = {
   forgot: ["Forgot your password?", "Enter your email and we'll send you a link to reset it."],
   reset: ["Choose a new password", "Pick a new password for your account."],
 };
-const AUTH_SUBMIT_LABELS = {
-  login: "Log in",
-  register: "Create account",
-  forgot: "Send reset link",
-  reset: "Set new password",
-};
+// Log in and create account share one form; the password screens each have their own.
+const AUTH_FORMS = { login: "auth-form", register: "auth-form", forgot: "forgot-form", reset: "reset-form" };
 
 function setAuthMode(mode) {
   authMode = mode;
   const login = mode === "login";
   const register = mode === "register";
-  const forgot = mode === "forgot";
-  const reset = mode === "reset";
   const tabs = login || register;
 
   $("auth-tabs").classList.toggle("hidden", !tabs);
@@ -149,16 +143,16 @@ function setAuthMode(mode) {
     [$("auth-heading-title").textContent, $("auth-heading-text").textContent] = AUTH_HEADINGS[mode];
   }
 
+  for (const id of new Set(Object.values(AUTH_FORMS))) {
+    $(id).classList.toggle("hidden", id !== AUTH_FORMS[mode]);
+  }
+  $(AUTH_FORMS[mode]).querySelector('[type="submit"]').before($("auth-error"), $("auth-info"));
+
   $("register-fields").classList.toggle("hidden", !register);
   $("register-fields").classList.toggle("grid", register);
-  $("email-field").classList.toggle("hidden", reset);
-  $("password-field").classList.toggle("hidden", forgot);
   $("forgot-link").classList.toggle("hidden", !login);
-  $("password-hint").classList.toggle("hidden", !(register || reset));
-  $("confirm-field").classList.toggle("hidden", !reset);
-  $("back-to-login").classList.toggle("hidden", tabs);
-  $("password-label").textContent = reset ? "New password" : "Password";
-  $("auth-submit").textContent = AUTH_SUBMIT_LABELS[mode];
+  $("password-hint").classList.toggle("hidden", !register);
+  $("auth-submit").textContent = register ? "Create account" : "Log in";
   $("password").autocomplete = login ? "current-password" : "new-password";
 
   for (const [id, active] of [["tab-login", login], ["tab-register", register]]) {
@@ -183,9 +177,12 @@ function showAuthInfo(message) {
 function showAuthScreen(message = "") {
   $("app-view").classList.add("hidden");
   $("auth-view").classList.remove("hidden");
-  $("password").value = "";
-  $("confirm-password").value = "";
+  clearPasswordFields();
   showAuthError(message);
+}
+
+function clearPasswordFields() {
+  for (const id of ["password", "new-password", "confirm-password"]) $(id).value = "";
 }
 
 // Drop "#reset-password=..." from the address bar so the token doesn't linger in the URL/history.
@@ -210,52 +207,65 @@ function logout(message = "", notifyServer = true) {
 $("tab-login").addEventListener("click", () => setAuthMode("login"));
 $("tab-register").addEventListener("click", () => setAuthMode("register"));
 $("logout").addEventListener("click", () => logout());
-$("forgot-link").addEventListener("click", () => setAuthMode("forgot"));
-$("back-to-login").addEventListener("click", () => {
-  resetToken = null;
-  clearResetFromUrl();
-  setAuthMode("login");
+$("forgot-link").addEventListener("click", () => {
+  $("forgot-email").value = $("email").value;
+  setAuthMode("forgot");
+});
+for (const button of document.querySelectorAll(".back-to-login")) {
+  button.addEventListener("click", () => {
+    resetToken = null;
+    clearResetFromUrl();
+    clearPasswordFields();
+    setAuthMode("login");
+  });
+}
+
+// Run a form's request with its button disabled, showing any failure on the form.
+async function submitAuthForm(form, request) {
+  const submit = form.querySelector('[type="submit"]');
+  submit.disabled = true;
+  try {
+    await request();
+  } catch (err) {
+    showAuthError(err.message);
+  } finally {
+    submit.disabled = false;
+  }
+}
+
+// "Forgot password": shows the server's neutral answer, whether or not the email exists. In
+// development without SMTP the answer also carries a token for an existing account, and we go
+// straight to the new-password screen.
+$("forgot-form").addEventListener("submit", (e) => {
+  e.preventDefault();
+  showAuthError("");
+  showAuthInfo("");
+  const email = $("forgot-email").value.trim();
+  if (!email) return showAuthError("Enter your email.");
+  submitAuthForm(e.target, async () => {
+    const result = await Services.auth.forgotPassword(email);
+    // The same redirect the emailed link makes; openResetLink() picks it up.
+    if (result.reset_token) location.hash = `reset-password=${encodeURIComponent(result.reset_token)}`;
+    else showAuthInfo(result.detail);
+  });
 });
 
-// "Forgot password": always shows the server's neutral answer, whether or not the email exists.
-async function submitForgotPassword(email) {
-  if (!email) return showAuthError("Enter your email.");
-  const submit = $("auth-submit");
-  submit.disabled = true;
-  try {
-    const result = await api("/auth/forgot-password", { method: "POST", auth: false, json: { email } });
-    showAuthInfo(result.detail);
-  } catch (err) {
-    showAuthError(err.message);
-  } finally {
-    submit.disabled = false;
-  }
-}
-
-// "Reset password": uses the token from the emailed link; success signs out every session.
-async function submitResetPassword(password) {
+// New password: uses the reset token; success signs out every session.
+$("reset-form").addEventListener("submit", (e) => {
+  e.preventDefault();
+  showAuthError("");
+  const password = $("new-password").value;
   if (password.length < 8) return showAuthError("Password must be at least 8 characters.");
   if (password !== $("confirm-password").value) return showAuthError("The passwords don't match.");
-  const submit = $("auth-submit");
-  submit.disabled = true;
-  try {
-    await api("/auth/reset-password", {
-      method: "POST",
-      auth: false,
-      json: { token: resetToken, new_password: password },
-    });
+  submitAuthForm(e.target, async () => {
+    await Services.auth.resetPassword({ token: resetToken, new_password: password });
     resetToken = null;
     token = null;
+    clearPasswordFields();
     setAuthMode("login");
-    $("password").value = "";
-    $("confirm-password").value = "";
     showAuthInfo("Password updated. Log in with your new password.");
-  } catch (err) {
-    showAuthError(err.message);
-  } finally {
-    submit.disabled = false;
-  }
-}
+  });
+});
 
 $("auth-form").addEventListener("submit", async (e) => {
   e.preventDefault();
@@ -265,8 +275,6 @@ $("auth-form").addEventListener("submit", async (e) => {
 
   showAuthError("");
   showAuthInfo("");
-  if (authMode === "forgot") return submitForgotPassword(email);
-  if (authMode === "reset") return submitResetPassword(password);
 
   if (!email || !password) return showAuthError("Enter your email and password.");
   if (register) {

@@ -4,12 +4,18 @@ from fastapi import APIRouter, BackgroundTasks, Cookie, Depends, Response, statu
 from fastapi.responses import JSONResponse
 from fastapi.security import OAuth2PasswordRequestForm
 
-from config import COOKIE_SECURE, REFRESH_TOKEN_EXPIRE_DAYS
+from config import COOKIE_SECURE, REFRESH_TOKEN_EXPIRE_DAYS, RESET_WITHOUT_EMAIL
 from database import SessionLocal
-from dependencies import AuthSvc, ClientIp
+from dependencies import AuthSvc, ClientIp, PasswordResetSvc
 from repositories import PasswordResetTokenRepository, RefreshTokenRepository, UserRepository
-from schemas import ForgotPasswordRequest, Message, ResetPasswordRequest, Token
-from services import AuthenticationError, AuthService, TokenPair
+from schemas import (
+    ForgotPasswordRequest,
+    ForgotPasswordResponse,
+    Message,
+    ResetPasswordRequest,
+    Token,
+)
+from services import AuthenticationError, PasswordResetService, TokenPair
 from services.rate_limiter import (
     FORGOT_BY_EMAIL,
     FORGOT_BY_IP,
@@ -94,27 +100,45 @@ def logout(
 def _send_reset_email_in_background(email: str) -> None:
     # Runs after the response is sent, with its own database session (the request's is closed).
     with SessionLocal() as db:
-        AuthService(
+        PasswordResetService(
             UserRepository(db), RefreshTokenRepository(db), PasswordResetTokenRepository(db)
-        ).request_password_reset(email)
+        ).email_reset_link(email)
 
 
-@router.post("/forgot-password", response_model=Message)
-def forgot_password(data: ForgotPasswordRequest, background: BackgroundTasks, ip: ClientIp):
+@router.post(
+    "/forgot-password", response_model=ForgotPasswordResponse, response_model_exclude_none=True
+)
+def forgot_password(
+    data: ForgotPasswordRequest,
+    background: BackgroundTasks,
+    service: PasswordResetSvc,
+    ip: ClientIp,
+):
     """Email a password-reset link.
 
     Always answers the same thing whether or not the account exists, and does the real work after
     responding, so neither the reply nor its timing reveals which emails are registered.
+
+    The exception is development without SMTP (`RESET_WITHOUT_EMAIL`): nothing is emailed, and
+    the reply carries the token of an existing account so the client can go straight to the
+    new-password screen.
     """
     # Counted whether or not the account exists, so a 429 says nothing about that either.
     limiter.acquire((FORGOT_BY_IP, ip), (FORGOT_BY_EMAIL, data.email.lower()))
-    background.add_task(_send_reset_email_in_background, data.email)
-    return Message(detail="If an account exists for that email, a reset link is on its way.")
+    token = None
+    if RESET_WITHOUT_EMAIL:
+        token = service.token_for(data.email)
+    else:
+        background.add_task(_send_reset_email_in_background, data.email)
+    return ForgotPasswordResponse(
+        detail="If an account exists for that email, a reset link is on its way.",
+        reset_token=token,
+    )
 
 
 @router.post("/reset-password", response_model=Message)
 def reset_password(
-    data: ResetPasswordRequest, response: Response, service: AuthSvc, ip: ClientIp
+    data: ResetPasswordRequest, response: Response, service: PasswordResetSvc, ip: ClientIp
 ):
     """Set a new password using the token from the emailed link. Signs the user out everywhere."""
     limiter.acquire((RESET_BY_IP, ip))
