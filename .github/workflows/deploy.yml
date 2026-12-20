@@ -1,0 +1,84 @@
+# Deploys main to Render. CI (ci.yml) does the testing; this only ships what passed. See DEPLOY.md.
+name: Deploy
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch: # redeploy main by hand; runs CI first
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    name: CI
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    uses: ./.github/workflows/ci.yml
+
+  deploy:
+    name: Deploy to Render
+    needs: checks
+    # !cancelled() because `checks` is skipped after a push, and that must not skip this job too.
+    if: >-
+      !cancelled() && (
+        needs.checks.result == 'success' || (
+          github.event.workflow_run.conclusion == 'success' &&
+          github.event.workflow_run.event == 'push' &&
+          github.event.workflow_run.head_repository.full_name == github.repository
+        )
+      )
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: production
+    # On the job, not the workflow, so that skipped runs never queue ahead of a real deploy.
+    concurrency:
+      group: deploy-production
+      cancel-in-progress: false
+    env:
+      SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
+    steps:
+      - name: Skip if main has moved on
+        id: main
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          latest=$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)
+          if [ "$latest" != "$SHA" ]; then
+            echo "::notice::main is now at $latest, so $SHA is not deployed."
+            echo "stale=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Trigger the Render deploy hook
+        if: steps.main.outputs.stale != 'true'
+        env:
+          HOOK: ${{ secrets.RENDER_DEPLOY_HOOK_URL }}
+        run: |
+          if [ -z "$HOOK" ]; then
+            echo "::error::The RENDER_DEPLOY_HOOK_URL secret is not set, so nothing was deployed. See DEPLOY.md."
+            exit 1
+          fi
+          curl -fsS -X POST "$HOOK&ref=$SHA" > /dev/null
+          echo "Render is deploying $SHA."
+
+      # The old version keeps answering while Render builds, so wait for /health to name this commit.
+      - name: Wait for the new version to go live
+        if: steps.main.outputs.stale != 'true'
+        env:
+          APP_URL: ${{ vars.RENDER_APP_URL }}
+        run: |
+          if [ -z "$APP_URL" ]; then
+            echo "::warning::The RENDER_APP_URL variable is not set, so the deploy was not verified."
+            exit 0
+          fi
+          while [ $SECONDS -lt 1200 ]; do
+            body=$(curl -fsS --max-time 60 "${APP_URL%/}/health" || true)
+            if [[ "$body" == *"\"commit\":\"$SHA\""* ]]; then
+              echo "Live: $SHA"
+              exit 0
+            fi
+            sleep 15
+          done
+          echo "::error::$SHA was not live after 20 minutes. Check the deploy log in Render."
+          exit 1

@@ -6,9 +6,8 @@ services:
     plan: free
     region: singapore
     healthCheckPath: /health
-    # Render deploys a push to main once every GitHub check on it has passed
-    # (.github/workflows/ci-cd.yml).
-    autoDeployTrigger: checksPass
+    # GitHub Actions deploys, once CI passes (.github/workflows/deploy.yml).
+    autoDeployTrigger: "off"
     envVars:
       # sync: false means Render asks for the value when the Blueprint is first applied.
       - key: DATABASE_URL

@@ -39,7 +39,7 @@ for name in UNSET:
 PRODUCTION = {**CLEAN, **{k: v for k, v in UNSET.items() if k != "COOKIE_SECURE"}, "APP_ENV": "production",
               "DATABASE_URL": DB, "SECRET_KEY": secrets.token_urlsafe(48),
               "RENDER_EXTERNAL_URL": "https://example.onrender.com",
-              "CLIENT_IP_HEADER": "CF-Connecting-IP"}
+              "CLIENT_IP_HEADER": "CF-Connecting-IP", "RENDER_GIT_COMMIT": "smoke-commit"}
 
 failures = []
 access = None
@@ -85,6 +85,7 @@ def run_checks():
 
     status, _, body = call("GET", "/health")
     check("health", status == 200, body)
+    check("health names the deployed commit", body.get("commit") == "smoke-commit", body)
     for path in ("/", "/app.js", "/components.js", "/pages.js", "/services.js"):
         status, head, body = call("GET", path)
         check(f"client file {path}", status == 200 and len(body) > 500, status)

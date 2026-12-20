@@ -6,7 +6,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 
-from config import CORS_ORIGINS
+from config import CORS_ORIGINS, GIT_COMMIT
 from database import SessionLocal, init_db
 from dependencies import build_permission_service
 from listeners import AuditListener
@@ -103,7 +103,8 @@ app.include_router(pages.router)
 
 @app.get("/health")
 def health():
-    return {"status": "ok"}
+    # The commit lets the deploy pipeline see when its version is the one answering.
+    return {"status": "ok", "commit": GIT_COMMIT}
 
 
 class ClientFiles(StaticFiles):
