@@ -71,6 +71,3 @@ CLIENT_IP_HEADER: str = os.environ.get("CLIENT_IP_HEADER", "")
 
 # The refresh token travels in an HttpOnly cookie. Secure (HTTPS only) by default in production.
 COOKIE_SECURE: bool = _bool("COOKIE_SECURE", PRODUCTION)
-
-# The deployed commit. Render sets it; None elsewhere.
-GIT_COMMIT = os.getenv("RENDER_GIT_COMMIT")

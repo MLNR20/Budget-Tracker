@@ -34,29 +34,18 @@ port 2525 (Brevo, Mailgun and SendGrid do).
 
 Tables are created on first start.
 
-## 3. Connect the deploy pipeline
+## 3. How deploys happen
 
-Two workflows run in GitHub Actions:
+`.github/workflows/ci-cd.yml` runs on every push and on pull requests to `main`:
 
-- **CI** (`.github/workflows/ci.yml`), on every push and on pull requests to `main`: checks the
-  client syntax, runs `tests/smoke_test.py` with production settings against PostgreSQL, and builds
-  and starts the Docker image.
-- **Deploy** (`.github/workflows/deploy.yml`), after CI passes on a push to `main`: asks Render to
-  deploy that commit, then waits until `/health` reports it. To redeploy by hand, open
-  **Actions > Deploy > Run workflow**; it runs CI first.
+1. **Test:** checks the client syntax and runs `tests/smoke_test.py` with production settings
+   against PostgreSQL.
+2. **Docker image:** builds and starts it with `docker-compose.yml` and checks that it serves the
+   app.
 
-Set it up once:
-
-1. In the Render service, open **Settings** and set **Auto-Deploy** to **Off**, so that only the
-   pipeline deploys. Copy the **Deploy Hook** URL from the same page.
-2. In the GitHub repository, open **Settings > Secrets and variables > Actions**. Add the hook as a
-   repository **secret** named `RENDER_DEPLOY_HOOK_URL`.
-3. On the **Variables** tab there, add `RENDER_APP_URL`, the service's public address (such as
-   `https://budget-tracker.onrender.com`).
-
-Treat the hook URL like a password: anyone who has it can trigger a deploy. Without the secret the
-Deploy workflow fails and nothing is deployed. Without the variable it deploys but doesn't check
-that the new version came up.
+Render deploys a push to `main` by itself once those checks pass, so GitHub needs no secret. The
+setting comes from `render.yaml` (`autoDeployTrigger: checksPass`). In the Render service, check
+that **Settings > Auto-Deploy** reads **After CI Checks Pass**, and set it there if it doesn't.
 
 ## 4. Make the first admin
 

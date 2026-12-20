@@ -1,11 +1,10 @@
-name: CI
+name: CI/CD
 
 on:
   push:
   pull_request:
     branches: [main]
   workflow_dispatch:
-  workflow_call: # deploy.yml runs these checks before a manual deploy
 
 permissions:
   contents: read
