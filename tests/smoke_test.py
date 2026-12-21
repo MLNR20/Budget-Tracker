@@ -342,8 +342,9 @@ def check_user_management():
           {"dashboard", "transactions", "recurring", "budgets", "cards", "banks", "goals",
            "profile"}, mine)
     codes = [as_user(newcomer, "GET", p)[0] for p in
-             ("/accounts/paged", "/roles/paged", "/roles/options", "/pages/paged")]
-    check("User role can't open admin pages", codes == [403] * 4, codes)
+             ("/accounts/paged", "/roles/paged", "/roles/options", "/pages/paged",
+              "/audit-logs/paged")]
+    check("User role can't open admin pages", codes == [403] * 5, codes)
 
     # A new role can do nothing until it is given permissions.
     status, role = boss("POST", "/roles", {"name": "Viewer", "description": "Looks only"})
@@ -371,7 +372,7 @@ def check_user_management():
     # With no permissions, every data route refuses. New routes are caught by this too.
     document = boss("GET", "/openapi.json")[1]
     prefixes = ("/transactions", "/budgets", "/cards", "/banks", "/recurring", "/goals", "/analytics",
-                "/reports", "/accounts", "/roles", "/pages")
+                "/reports", "/accounts", "/roles", "/pages", "/audit-logs")
     open_routes = []
     for path, operations in document["paths"].items():
         if not path.startswith(prefixes) or path in ("/recurring/process", "/pages/{key}/visit"):
@@ -465,6 +466,48 @@ def check_user_management():
     status, body = boss("POST", f"/accounts/{person['id']}/restore")
     check("restore an account",
           status == 204 and sign_in("viewer@example.com", "temporary-pass-1")[0] == 200, body)
+    # The audit log: newest first, searchable, and secrets already redacted.
+    status, body = boss("GET", "/audit-logs/paged?page_size=100")
+    ids = [row["id"] for row in body["items"]] if status == 200 else []
+    check("audit logs are listed newest first",
+          status == 200 and len(ids) > 1 and ids == sorted(ids, reverse=True), (status, ids[:5]))
+    status, body = boss("GET", "/audit-logs/paged?sort_by=date&page_size=100")
+    ids = [row["id"] for row in body["items"]]
+    check("audit logs sort oldest first", status == 200 and ids == sorted(ids), ids[:5])
+    status, body = boss("GET", "/audit-logs/paged?search=/accounts&page_size=100")
+    paths = [row["payload"]["path"] for row in body["items"]]
+    check("search audit logs", status == 200 and paths and all("/accounts" in p for p in paths),
+          paths[:5])
+    check("audit logs hold no passwords", "temporary-pass-1" not in json.dumps(body), body)
+    def logged(search):
+        found = boss("GET", f"/audit-logs/paged?search={search}&page_size=100")[1]["items"]
+        return [(r["payload"]["method"], r["payload"]["path"], r["sent_by_email"]) for r in found]
+
+    def check_logged(name, row, search):
+        # A row is written just after its request is answered, so it may take a moment to show.
+        for _ in range(20):
+            rows = logged(search)
+            if row in rows:
+                break
+            time.sleep(0.1)
+        check(name, row in rows, rows[:5])
+
+    sign_in(admin_email, admin_password)
+    call("POST", "/auth/logout")
+    cookie = None
+    for name, path in (("login", "/auth/login"), ("logout", "/auth/logout")):
+        check_logged(f"{name} is logged with who did it", ("POST", path, admin_email), path)
+    check_logged("views are logged", ("GET", "/roles/paged", admin_email), "/roles/paged")
+    access = None
+    call("POST", "/auth/forgot-password", {"email": admin_email},
+         headers={"CF-Connecting-IP": "203.0.113.44"})
+    check_logged("forgot password is logged", ("POST", "/auth/forgot-password", None),
+                 "forgot-password")
+    access = None
+    call("GET", "/health?unlogged=1")
+    check("views without signing in are not logged", not logged("unlogged"), logged("unlogged"))
+    check("audit logs reject an unknown sort",
+          boss("GET", "/audit-logs/paged?sort_by=nope")[0] == 422)
     for path in ("/roles/pdf", "/accounts/pdf"):
         status, body = boss("GET", path)
         check(f"GET {path}", status == 200 and body[:4] == b"%PDF", status)

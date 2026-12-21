@@ -1,7 +1,7 @@
 import secrets
 from typing import Annotated
 
-from fastapi import APIRouter, BackgroundTasks, Cookie, Depends, Response, status
+from fastapi import APIRouter, BackgroundTasks, Cookie, Depends, Request, Response, status
 from fastapi.responses import JSONResponse
 from fastapi.security import OAuth2PasswordRequestForm
 
@@ -22,6 +22,7 @@ from schemas import (
     ResetPasswordRequest,
     Token,
 )
+from security import decode_access_token
 from services import AuthenticationError, BusinessRuleError, PasswordResetService, TokenPair
 from services.rate_limiter import (
     FORGOT_BY_EMAIL,
@@ -59,6 +60,7 @@ def login(
     response: Response,
     service: AuthSvc,
     ip: ClientIp,
+    request: Request,
 ):
     """OAuth2 password flow: form fields `username` (the email) and `password`.
 
@@ -69,6 +71,7 @@ def login(
     pair = service.login(form.username, form.password)  # a failure raises and stays counted
     limiter.release(LOGIN_BY_IP, ip)  # not cleared: one good password mustn't reset the address
     limiter.clear(LOGIN_BY_EMAIL, email)
+    request.state.audit_user_id = decode_access_token(pair.access_token)
     _set_refresh_cookie(response, pair.refresh_token)
     return _token_body(pair)
 
@@ -77,6 +80,7 @@ def login(
 def refresh(
     response: Response,
     service: AuthSvc,
+    request: Request,
     refresh_token: Annotated[str | None, Cookie()] = None,
 ):
     """Trade the refresh cookie for a new access token. The refresh token is rotated every time."""
@@ -89,6 +93,7 @@ def refresh(
         failure = JSONResponse(status_code=status.HTTP_401_UNAUTHORIZED, content={"detail": exc.message})
         _clear_refresh_cookie(failure)
         return failure
+    request.state.audit_user_id = decode_access_token(pair.access_token)
     _set_refresh_cookie(response, pair.refresh_token)
     return _token_body(pair)
 
@@ -97,10 +102,11 @@ def refresh(
 def logout(
     response: Response,
     service: AuthSvc,
+    request: Request,
     refresh_token: Annotated[str | None, Cookie()] = None,
 ):
     """Revoke this session's refresh token and clear the cookie. Safe to call when logged out."""
-    service.logout(refresh_token)
+    request.state.audit_user_id = service.logout(refresh_token)
     _clear_refresh_cookie(response)
 
 

@@ -97,3 +97,45 @@ class PageResponse(BaseModel):
     is_active: bool
     visits: int
     last_opened: datetime | None
+
+
+class UserRoleResponse(BaseModel):
+    """The role an account was given."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    user_id: int
+    role_id: int
+    date_created: datetime
+    date_updated: datetime
+    is_active: bool
+
+
+class RolePagePermissionResponse(BaseModel):
+    """One stored permission row. `RolePermission` is the grid built from these."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    role_id: int
+    page_id: int
+    can_view: bool
+    can_create: bool
+    can_edit: bool
+    can_delete: bool
+    date_created: datetime
+    date_updated: datetime
+    is_active: bool
+
+
+class PageVisitResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    user_id: int
+    page_id: int
+    allowed: bool
+    date_created: datetime  # when the page was opened
+    date_updated: datetime
+    is_active: bool

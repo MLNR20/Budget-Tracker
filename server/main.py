@@ -14,6 +14,7 @@ from middleware import AuditMiddleware
 from routers import (
     accounts,
     analytics,
+    audit_logs,
     auth,
     banks,
     budgets,
@@ -98,6 +99,7 @@ app.include_router(analytics.router)
 app.include_router(reports.router)
 app.include_router(roles.router)
 app.include_router(accounts.router)
+app.include_router(audit_logs.router)
 app.include_router(pages.router)
 
 

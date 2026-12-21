@@ -34,6 +34,7 @@ PAGES: tuple[PageSpec, ...] = (
     PageSpec("accounts", "Users", admin_only=True),
     PageSpec("roles", "Roles", admin_only=True),
     PageSpec("pages", "Pages", admin_only=True),
+    PageSpec("audit", "Audit logs", actions=("view",), admin_only=True),
     PageSpec("profile", "Profile", core=True),
 )
 

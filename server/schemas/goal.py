@@ -101,6 +101,20 @@ class AssignBudget(BaseModel):
     budget_id: int
 
 
+class GoalBudgetResponse(BaseModel):
+    """The link between a goal and a budget that funds it."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    user_id: int
+    goal_id: int
+    budget_id: int
+    date_created: datetime
+    date_updated: datetime
+    is_active: bool
+
+
 class GoalDetail(GoalResponse):
     budgets: list[BudgetResponse]  # budgets assigned to this goal
     expenses: list[GoalExpenseResponse]  # dated ones in date order, undated last

@@ -80,13 +80,18 @@ class AuthService:
         self.tokens.rotate(stored, row)
         return self._pair(user, raw)
 
-    def logout(self, raw_token: str | None) -> None:
-        """Revoke this session's refresh token. Always succeeds (idempotent)."""
+    def logout(self, raw_token: str | None) -> int | None:
+        """Revoke this session's refresh token. Always succeeds (idempotent).
+
+        Returns whose session it ended, or None if there was none to end.
+        """
         if not raw_token:
-            return
+            return None
         stored = self.tokens.get_by_hash(hash_refresh_token(raw_token))
-        if stored is not None and stored.revoked_at is None:
-            self.tokens.revoke(stored)
+        if stored is None or stored.revoked_at is not None:
+            return None
+        self.tokens.revoke(stored)
+        return stored.user_id
 
     def confirm_password(self, user: User, password: str) -> None:
         """Check a signed-in user's password before a sensitive change. Failures are limited."""

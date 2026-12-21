@@ -424,6 +424,7 @@ function showView(name) {
   if (name === "roles") rolesPage.load();
   if (name === "accounts") accountsPage.load();
   if (name === "pages") pagesPage.load();
+  if (name === "audit") auditPage.load();
   if (name === "dashboard") {
     loadDashboard();
     // Opening the dashboard also creates anything that has come due; refresh if it did.

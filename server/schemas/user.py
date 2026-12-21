@@ -74,3 +74,31 @@ class Token(BaseModel):
     access_token: str
     token_type: str = "bearer"
     expires_in: int  # seconds until the access token expires
+
+
+class RefreshTokenResponse(BaseModel):
+    """A sign-in session. Never includes the token or its hash."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    user_id: int
+    expires_at: datetime
+    revoked_at: datetime | None
+    date_created: datetime
+    date_updated: datetime
+    is_active: bool
+
+
+class PasswordResetTokenResponse(BaseModel):
+    """A "forgot password" request. Never includes the token or its hash."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    user_id: int
+    expires_at: datetime
+    used_at: datetime | None
+    date_created: datetime
+    date_updated: datetime
+    is_active: bool

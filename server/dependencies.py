@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 from config import CLIENT_IP_HEADER
 from database import get_db
 from entities.user import User
+from repositories.audit_log_repository import AuditLogRepository
 from repositories.bank_repository import BankRepository
 from repositories.budget_repository import BudgetRepository
 from repositories.card_repository import CardRepository
@@ -31,6 +32,7 @@ from security import decode_access_token
 from services import (
     AccountService,
     AnalyticsService,
+    AuditLogService,
     AuthService,
     BankService,
     BudgetService,
@@ -265,6 +267,13 @@ def require_admin(current_user: CurrentUser, roles: RoleSvc) -> User:
 
 
 AdminUser = Annotated[User, Depends(require_admin)]
+
+
+def get_audit_log_service(db: DbSession) -> AuditLogService:
+    return AuditLogService(AuditLogRepository(db), UserRepository(db))
+
+
+AuditLogSvc = Annotated[AuditLogService, Depends(get_audit_log_service)]
 
 
 def build_permission_service(db: Session) -> PermissionService:

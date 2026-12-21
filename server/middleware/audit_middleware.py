@@ -10,8 +10,9 @@ from starlette.types import ASGIApp, Message, Receive, Scope, Send
 from listeners import AuditEvent
 from security import decode_access_token
 
-# Only requests that can change something are audited; reads are not.
-AUDITED_METHODS = frozenset({"POST", "PUT", "PATCH", "DELETE"})
+# Always audited. A GET (a view) is audited too, but only from a signed-in user, which leaves out
+# the client's files, health checks and the sign-in screen.
+CHANGING_METHODS = frozenset({"POST", "PUT", "PATCH", "DELETE"})
 # Opening a page changes nothing, and the page listener records it in its own table.
 PAGE_VISIT = re.compile(r"^/pages/[^/]+/visit$")
 # Larger bodies are not stored.
@@ -56,7 +57,10 @@ def _user_id(authorization: str) -> int | None:
 
 
 class AuditMiddleware:
-    """Watches each state-changing request and hands an `AuditEvent` to the listener.
+    """Watches each change and each signed-in view, and hands an `AuditEvent` to the listener.
+
+    The user is taken from the access token. A route that knows who is asking without one (login,
+    logout, refresh) says so by setting `request.state.audit_user_id`.
 
     Plain ASGI (not `BaseHTTPMiddleware`) so it can copy the body as the app reads it.
     """
@@ -66,11 +70,14 @@ class AuditMiddleware:
         self.listener = listener
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
-        if (
-            scope["type"] != "http"
-            or scope["method"] not in AUDITED_METHODS
-            or PAGE_VISIT.match(scope["path"])
-        ):
+        if scope["type"] != "http" or PAGE_VISIT.match(scope["path"]):
+            await self.app(scope, receive, send)
+            return
+
+        headers = Headers(scope=scope)
+        user_id = _user_id(headers.get("authorization", ""))
+        method = scope["method"]
+        if method not in CHANGING_METHODS and not (method == "GET" and user_id is not None):
             await self.app(scope, receive, send)
             return
 
@@ -98,7 +105,6 @@ class AuditMiddleware:
         try:
             await self.app(scope, receive_and_copy, send_and_note_status)
         finally:
-            headers = Headers(scope=scope)
             query = scope.get("query_string", b"").decode("latin-1")
             event = AuditEvent(
                 payload={
@@ -111,7 +117,7 @@ class AuditMiddleware:
                     "status_code": status_code,
                 },
                 success=status_code < 400,
-                sent_by_user_id=_user_id(headers.get("authorization", "")),
+                sent_by_user_id=scope.get("state", {}).get("audit_user_id") or user_id,
             )
             # The write is blocking database work, so keep it off the event loop.
             await run_in_threadpool(self.listener, event)
