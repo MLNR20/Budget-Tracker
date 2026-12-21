@@ -1,10 +1,16 @@
+import secrets
 from typing import Annotated
 
 from fastapi import APIRouter, BackgroundTasks, Cookie, Depends, Response, status
 from fastapi.responses import JSONResponse
 from fastapi.security import OAuth2PasswordRequestForm
 
-from config import COOKIE_SECURE, REFRESH_TOKEN_EXPIRE_DAYS, RESET_WITHOUT_EMAIL
+from config import (
+    COOKIE_SECURE,
+    PASSWORD_RESET_CODE,
+    REFRESH_TOKEN_EXPIRE_DAYS,
+    RESET_WITHOUT_EMAIL,
+)
 from database import SessionLocal
 from dependencies import AuthSvc, ClientIp, PasswordResetSvc
 from repositories import PasswordResetTokenRepository, RefreshTokenRepository, UserRepository
@@ -12,10 +18,11 @@ from schemas import (
     ForgotPasswordRequest,
     ForgotPasswordResponse,
     Message,
+    ResetOptions,
     ResetPasswordRequest,
     Token,
 )
-from services import AuthenticationError, PasswordResetService, TokenPair
+from services import AuthenticationError, BusinessRuleError, PasswordResetService, TokenPair
 from services.rate_limiter import (
     FORGOT_BY_EMAIL,
     FORGOT_BY_IP,
@@ -105,6 +112,12 @@ def _send_reset_email_in_background(email: str) -> None:
         ).email_reset_link(email)
 
 
+@router.get("/reset-options", response_model=ResetOptions)
+def reset_options():
+    """What the forgot-password form has to ask for."""
+    return ResetOptions(code_required=bool(PASSWORD_RESET_CODE))
+
+
 @router.post(
     "/forgot-password", response_model=ForgotPasswordResponse, response_model_exclude_none=True
 )
@@ -116,24 +129,33 @@ def forgot_password(
 ):
     """Email a password-reset link.
 
-    Always answers the same thing whether or not the account exists, and does the real work after
+    Unless a reset code is configured (see below), this answers the same thing whether or not the account exists, and does the real work after
     responding, so neither the reply nor its timing reveals which emails are registered.
 
     The exception is development without SMTP (`RESET_WITHOUT_EMAIL`): nothing is emailed, and
     the reply carries the token of an existing account so the client can go straight to the
     new-password screen.
+
+    With `PASSWORD_RESET_CODE` set, nothing is emailed either: the token is handed back only to a
+    request carrying that code.
     """
     # Counted whether or not the account exists, so a 429 says nothing about that either.
     limiter.acquire((FORGOT_BY_IP, ip), (FORGOT_BY_EMAIL, data.email.lower()))
     token = None
-    if RESET_WITHOUT_EMAIL:
+    detail = "If an account exists for that email, a reset link is on its way."
+    if PASSWORD_RESET_CODE:
+        # Checked before the account is looked up, so a wrong code learns nothing about emails.
+        given = (data.reset_code or "").strip().encode()
+        if not secrets.compare_digest(given, PASSWORD_RESET_CODE.encode()):
+            raise BusinessRuleError("That reset code is incorrect.")
+        token = service.token_for(data.email)
+        if token is None:
+            detail = "No account can be reset with that email."
+    elif RESET_WITHOUT_EMAIL:
         token = service.token_for(data.email)
     else:
         background.add_task(_send_reset_email_in_background, data.email)
-    return ForgotPasswordResponse(
-        detail="If an account exists for that email, a reset link is on its way.",
-        reset_token=token,
-    )
+    return ForgotPasswordResponse(detail=detail, reset_token=token)
 
 
 @router.post("/reset-password", response_model=Message)

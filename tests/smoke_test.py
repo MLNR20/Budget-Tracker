@@ -32,7 +32,7 @@ if urllib.parse.urlsplit(DB).hostname not in ("127.0.0.1", "localhost"):
 # Set (even when empty) so nothing is filled in from a developer's server/.env.
 UNSET = {name: "" for name in ("DATABASE_URL", "SECRET_KEY", "FRONTEND_URL", "RENDER_EXTERNAL_URL",
                                "SMTP_HOST", "CORS_ORIGINS", "COOKIE_SECURE",
-                               "CLIENT_IP_HEADER")}
+                               "CLIENT_IP_HEADER", "PASSWORD_RESET_CODE")}
 CLEAN = {**os.environ, "PYTHONDONTWRITEBYTECODE": "1"}
 for name in UNSET:
     CLEAN.pop(name, None)
@@ -519,6 +519,58 @@ def check_rate_limits():
     check("account creation is limited", codes == [409] * 5 + [429], codes)
 
 
+def check_reset_code():
+    """Resetting with the owner's code, on a server that has one (the main run's has none)."""
+    global access, cookie
+    access = cookie = None
+    code, email = secrets.token_urlsafe(24), "code@example.com"
+
+    def forgot(address, **extra):
+        status, _, body = call("POST", "/auth/forgot-password", {"email": address, **extra})
+        return status, body
+
+    server = subprocess.Popen(
+        [sys.executable, "-m", "uvicorn", "main:app", "--port", str(PORT)], cwd=SERVER,
+        env={**PRODUCTION, "PASSWORD_RESET_CODE": code}, stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+    )
+    try:
+        for _ in range(60):
+            try:
+                call("GET", "/health")
+                break
+            except OSError:
+                time.sleep(0.5)
+        status, _, body = call("GET", "/auth/reset-options")
+        check("the code is asked for", status == 200 and body == {"code_required": True}, body)
+        call("POST", "/users", {"first_name": "Re", "last_name": "Set", "email": email,
+                                "password": secrets.token_urlsafe(16)})
+        status, body = forgot(email)
+        check("no code, no token", status == 422 and "reset_token" not in body, body)
+        status, body = forgot(email, reset_code="x" * 32)
+        check("wrong code, no token", status == 422 and "reset_token" not in body, body)
+        status, body = forgot("nobody@example.com", reset_code=code)
+        check("right code, unknown email", status == 200 and "reset_token" not in body, body)
+        status, body = forgot(email, reset_code=code)
+        check("right code returns a token", status == 200 and body.get("reset_token"), body)
+        password = secrets.token_urlsafe(16)
+        status, _, body = call("POST", "/auth/reset-password",
+                               {"token": body.get("reset_token", "-"), "new_password": password})
+        check("that token sets a new password", status == 200, body)
+        status, _, body = call("POST", "/auth/login", form={"username": email, "password": password})
+        check("sign in with it", status == 200, status)
+        query = ("import sys; from sqlalchemy import text; from database import SessionLocal; "
+                 "print(SessionLocal().scalar(text('select count(*) from audit_logs where "
+                 "cast(payload as text) like :code'), {'code': '%' + sys.argv[1] + '%'}))")
+        found = subprocess.run([sys.executable, "-c", query, code], cwd=SERVER, capture_output=True,
+                               text=True, env={**CLEAN, "DATABASE_URL": PRODUCTION["DATABASE_URL"]})
+        check("the code is not kept in the audit log", found.stdout.strip() == "0",
+              found.stdout + found.stderr[-500:])
+    finally:
+        server.terminate()
+        server.wait(timeout=20)
+
+
 def main():
     refused = subprocess.run([sys.executable, "-c", "import config"], cwd=SERVER, capture_output=True,
                              text=True, env={**CLEAN, **UNSET, "APP_ENV": "production"})
@@ -551,6 +603,11 @@ def main():
                 server.terminate()
                 server.wait(timeout=20)
         text = log_path.read_text(errors="replace")
+
+        try:
+            check_reset_code()
+        except Exception as error:
+            check("reset code checks completed", False, repr(error))
 
     check("reset link not written to the log",
           "reset-password=" not in text and "SMTP is not configured" in text, text[-500:])

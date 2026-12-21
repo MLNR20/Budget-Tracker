@@ -182,7 +182,7 @@ function showAuthScreen(message = "") {
 }
 
 function clearPasswordFields() {
-  for (const id of ["password", "new-password", "confirm-password"]) $(id).value = "";
+  for (const id of ["password", "new-password", "confirm-password", "reset-code"]) $(id).value = "";
 }
 
 // Drop "#reset-password=..." from the address bar so the token doesn't linger in the URL/history.
@@ -210,7 +210,23 @@ $("logout").addEventListener("click", () => logout());
 $("forgot-link").addEventListener("click", () => {
   $("forgot-email").value = $("email").value;
   setAuthMode("forgot");
+  showResetCodeField();
 });
+
+// Ask for the reset code, and word the screen to match, if the server is set up with one.
+async function showResetCodeField() {
+  let required = false;
+  try {
+    required = (await Services.auth.resetOptions()).code_required;
+  } catch {
+    // Unreachable server: submitting the form will say so.
+  }
+  $("reset-code-field").classList.toggle("hidden", !required);
+  $("forgot-form").querySelector('[type="submit"]').textContent = required ? "Continue" : "Send reset link";
+  if (required && authMode === "forgot") {
+    $("auth-heading-text").textContent = "Enter your email and the reset code.";
+  }
+}
 for (const button of document.querySelectorAll(".back-to-login")) {
   button.addEventListener("click", () => {
     resetToken = null;
@@ -233,17 +249,23 @@ async function submitAuthForm(form, request) {
   }
 }
 
-// "Forgot password": shows the server's neutral answer, whether or not the email exists. In
-// development without SMTP the answer also carries a token for an existing account, and we go
-// straight to the new-password screen.
+// "Forgot password": shows the server's answer. When no email is needed (the right reset code, or
+// development without SMTP) it carries a token for an existing account, and we go straight to the
+// new-password screen.
 $("forgot-form").addEventListener("submit", (e) => {
   e.preventDefault();
   showAuthError("");
   showAuthInfo("");
   const email = $("forgot-email").value.trim();
   if (!email) return showAuthError("Enter your email.");
+  const data = { email };
+  if (!$("reset-code-field").classList.contains("hidden")) {
+    data.reset_code = $("reset-code").value.trim();
+    if (!data.reset_code) return showAuthError("Enter the reset code.");
+  }
   submitAuthForm(e.target, async () => {
-    const result = await Services.auth.forgotPassword(email);
+    const result = await Services.auth.forgotPassword(data);
+    $("reset-code").value = "";
     // The same redirect the emailed link makes; openResetLink() picks it up.
     if (result.reset_token) location.hash = `reset-password=${encodeURIComponent(result.reset_token)}`;
     else showAuthInfo(result.detail);

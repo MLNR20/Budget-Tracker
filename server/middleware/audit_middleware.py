@@ -18,7 +18,7 @@ PAGE_VISIT = re.compile(r"^/pages/[^/]+/visit$")
 MAX_BODY_BYTES = 10_000
 REDACTED = "[REDACTED]"
 # Matched anywhere in a field name, so `new_password` and `refresh_token` are covered too.
-SENSITIVE_KEYS = ("password", "token", "secret")
+SENSITIVE_KEYS = ("password", "token", "secret", "reset_code")
 
 
 def _redact(value: Any) -> Any:

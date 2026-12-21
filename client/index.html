@@ -129,6 +129,11 @@
             <label for="forgot-email" class="label">Email</label>
             <input id="forgot-email" type="email" autocomplete="email" class="input" />
           </div>
+          <!-- Shown only when the server is set up with a reset code -->
+          <div id="reset-code-field" class="hidden">
+            <label for="reset-code" class="label">Reset code</label>
+            <input id="reset-code" type="password" autocomplete="off" maxlength="200" class="input" />
+          </div>
           <button type="submit" class="btn-primary w-full">Send reset link</button>
           <button type="button" class="back-to-login w-full text-center text-sm text-slate-600 hover:underline">
             <i class="bi bi-arrow-left mr-1"></i>Back to log in

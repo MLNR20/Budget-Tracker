@@ -52,8 +52,8 @@ class PasswordResetService:
     def token_for(self, email: str) -> str | None:
         """A reset token handed straight to the caller, or None if there is no such account.
 
-        DEVELOPMENT ONLY: it lets anyone who knows an email take over that account. Callers must
-        check `config.RESET_WITHOUT_EMAIL` first.
+        It lets the caller take over that account, so only call it in development
+        (`config.RESET_WITHOUT_EMAIL`) or after checking `config.PASSWORD_RESET_CODE`.
         """
         user = self._active_user(email)
         return None if user is None else self._new_token(user)

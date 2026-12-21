@@ -47,6 +47,7 @@ class DeactivateAccountRequest(BaseModel):
 
 class ForgotPasswordRequest(BaseModel):
     email: EmailStr
+    reset_code: str | None = Field(default=None, max_length=200)  # see PASSWORD_RESET_CODE
 
 
 class ResetPasswordRequest(BaseModel):
@@ -59,7 +60,12 @@ class Message(BaseModel):
 
 
 class ForgotPasswordResponse(Message):
-    reset_token: str | None = None  # development without SMTP only, never in production
+    # Only with the right reset code, or in development without SMTP.
+    reset_token: str | None = None
+
+
+class ResetOptions(BaseModel):
+    code_required: bool
 
 
 class Token(BaseModel):

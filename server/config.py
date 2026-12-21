@@ -69,6 +69,12 @@ SMTP_FROM: str = os.environ.get("SMTP_FROM", "") or SMTP_USER or "no-reply@budge
 # way, so it is never on in production.
 RESET_WITHOUT_EMAIL: bool = not PRODUCTION and not SMTP_HOST
 
+# A code only the app's owner knows. When set, "forgot password" asks for it and, if it matches, hands
+# back the reset token instead of emailing a link. Whoever holds it can take over any account.
+PASSWORD_RESET_CODE: str = os.environ.get("PASSWORD_RESET_CODE", "").strip()
+if PASSWORD_RESET_CODE and len(PASSWORD_RESET_CODE) < 16:
+    raise RuntimeError("PASSWORD_RESET_CODE must be at least 16 characters")
+
 # A request header in which the host's edge puts the visitor's address, for rate limiting. Without it
 # the last X-Forwarded-For entry is used.
 CLIENT_IP_HEADER: str = os.environ.get("CLIENT_IP_HEADER", "")
