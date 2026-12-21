@@ -1,6 +1,7 @@
 import logging
 import smtplib
 from email.message import EmailMessage
+from html import escape
 
 from config import (
     PASSWORD_RESET_EXPIRE_MINUTES,
@@ -34,6 +35,33 @@ def send_password_reset_email(to: str, link: str) -> None:
         f"Open this link to choose a new password (valid for {PASSWORD_RESET_EXPIRE_MINUTES} minutes, "
         f"one use only):\n\n{link}\n\n"
         "If this wasn't you, ignore this email. Your password has not been changed."
+    )
+    # The same message with a clickable button, for mail apps that show HTML.
+    href = escape(link)
+    message.add_alternative(
+        f"""\
+<!DOCTYPE html>
+<html>
+  <body style="font-family: Arial, sans-serif; color: #1e293b;">
+    <p>Someone asked to reset the password for your Budget Tracker account.</p>
+    <p>
+      <a href="{href}" style="display: inline-block; padding: 10px 20px; border-radius: 8px;
+         background: #2563eb; color: #ffffff; text-decoration: none; font-weight: bold;">
+        Choose a new password
+      </a>
+    </p>
+    <p style="font-size: 13px; color: #64748b;">
+      The link is valid for {PASSWORD_RESET_EXPIRE_MINUTES} minutes and works once. If the button
+      doesn't work, copy this address into your browser:<br />
+      <a href="{href}">{href}</a>
+    </p>
+    <p style="font-size: 13px; color: #64748b;">
+      If this wasn't you, ignore this email. Your password has not been changed.
+    </p>
+  </body>
+</html>
+""",
+        subtype="html",
     )
     try:
         with smtplib.SMTP(SMTP_HOST, SMTP_PORT, timeout=15) as server:
