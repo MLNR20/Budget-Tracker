@@ -67,6 +67,11 @@
       .dt-paging .ellipsis { @apply px-1 text-slate-400; }
       .table-empty .dt-paging { @apply hidden; }
     }
+
+    /* Sidebar collapsed: the page takes the whole screen. Outside the layers so it beats utilities. */
+    #sidebar[data-collapsed="true"] ~ div main > div { max-width: none; }
+    /* A page made of one panel is also as tall as the screen (less the padding around it). */
+    #sidebar[data-collapsed="true"] ~ div main .p-4 > .panel:only-child { min-height: calc(100dvh - 5rem); }
   </style>
 
   <!-- Icons only (Bootstrap Icons font) -->
