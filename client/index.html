@@ -70,8 +70,8 @@
 
     /* Sidebar collapsed: the page takes the whole screen. Outside the layers so it beats utilities. */
     #sidebar[data-collapsed="true"] ~ div main > div { max-width: none; }
-    /* A page made of one panel is also as tall as the screen (less the padding around it). */
-    #sidebar[data-collapsed="true"] ~ div main .p-4 > .panel:only-child { min-height: calc(100dvh - 5rem); }
+    /* A page made of one panel is also as tall as the screen (less the padding around it: py-4 here plus p-4 on the page). */
+    #sidebar[data-collapsed="true"] ~ div main .p-4 > .panel:only-child { min-height: calc(100dvh - 4rem); }
   </style>
 
   <!-- Icons only (Bootstrap Icons font) -->
@@ -264,7 +264,7 @@
       <!-- Right side: the scrolling page content -->
       <div class="flex min-w-0 flex-1 flex-col">
       <main class="flex-1 overflow-y-auto">
-        <div class="mx-auto max-w-6xl px-4 py-6">
+        <div class="mx-auto max-w-6xl px-2 py-4">
 
           <!-- Dashboard -->
           <section id="view-dashboard" class="hidden p-2">
