@@ -72,6 +72,9 @@
     #sidebar[data-collapsed="true"] ~ div main > div { max-width: none; }
     /* A page made of one panel is also as tall as the screen (less the padding around it: py-6 here plus p-4 on the page). */
     #sidebar[data-collapsed="true"] ~ div main .p-4 > .panel:only-child { min-height: calc(100dvh - 5rem); }
+    @media (max-width: 767px) { /* less the 3rem phone header */
+      #sidebar ~ div main .p-4 > .panel:only-child { min-height: calc(100dvh - 8rem); }
+    }
   </style>
 
   <!-- Icons only (Bootstrap Icons font) -->
@@ -173,14 +176,16 @@
       <!-- Collapsible sidebar -->
       <aside id="sidebar" data-collapsed="false"
         class="group peer flex w-64 shrink-0 flex-col border-r border-slate-200 bg-white transition-all duration-200 data-[collapsed=true]:w-16
-          max-md:absolute max-md:inset-y-0 max-md:left-0 max-md:z-30 max-md:data-[collapsed=false]:shadow-xl">
+          max-md:absolute max-md:inset-y-0 max-md:left-0 max-md:z-30 max-md:data-[collapsed=false]:shadow-xl
+          max-md:data-[collapsed=true]:invisible max-md:data-[collapsed=true]:w-64 max-md:data-[collapsed=true]:-translate-x-full">
+        <!-- Phones: no rail. The sidebar is off screen until opened, then slides over the page. -->
         <div class="flex h-14 items-center justify-between border-b border-slate-200 px-4 group-data-[collapsed=true]:justify-center">
           <span class="whitespace-nowrap font-semibold text-blue-600 group-data-[collapsed=true]:hidden">
             <i class="bi bi-wallet2 mr-2"></i>Budget Tracker
           </span>
           <button id="sidebar-toggle" type="button" class="btn-icon" aria-label="Toggle sidebar" aria-expanded="true">
             <i class="bi bi-layout-sidebar max-md:hidden"></i>
-            <i class="bi bi-list text-lg leading-none md:hidden"></i><!-- hamburger on phones -->
+            <i class="bi bi-x-lg md:hidden"></i><!-- closes it on phones -->
           </button>
         </div>
 
@@ -264,11 +269,18 @@
         </div>
       </aside>
 
-      <!-- Phones: a tap outside the opened sidebar closes it -->
+      <!-- Phones: a tap outside the opened sidebar closes it. -->
       <div id="sidebar-backdrop" class="fixed inset-0 z-20 hidden bg-slate-900/30 max-md:peer-data-[collapsed=false]:block"></div>
 
-      <!-- Right side: the scrolling page content. On phones the sidebar floats over the left 4rem. -->
-      <div class="flex min-h-0 min-w-0 flex-1 flex-col max-md:pl-16">
+      <!-- Right side: the scrolling page content -->
+      <div class="flex min-h-0 min-w-0 flex-1 flex-col">
+      <!-- Phones only: the hamburger that opens the sidebar -->
+      <header class="flex h-12 shrink-0 items-center gap-3 border-b border-slate-200 bg-white px-3 md:hidden">
+        <button id="sidebar-open" type="button" class="btn-icon" aria-label="Open menu" aria-controls="sidebar">
+          <i class="bi bi-list text-lg leading-none"></i>
+        </button>
+        <span class="font-semibold text-blue-600"><i class="bi bi-wallet2 mr-2"></i>Budget Tracker</span>
+      </header>
       <main class="min-h-0 flex-1 overflow-y-auto overscroll-contain">
         <div class="mx-auto max-w-6xl px-2 py-6">
 

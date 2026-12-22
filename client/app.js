@@ -342,18 +342,22 @@ $("auth-form").addEventListener("submit", async (e) => {
 
 const sidebar = $("sidebar");
 
+// Phones: the sidebar is hidden until opened, then floats over the page.
+const isPhone = () => window.matchMedia("(max-width: 767px)").matches;
+
 function setSidebarCollapsed(collapsed) {
   sidebar.dataset.collapsed = String(collapsed);
   $("sidebar-toggle").setAttribute("aria-expanded", String(!collapsed));
-  localStorage.setItem(SIDEBAR_KEY, String(collapsed));
+  $("sidebar-open").setAttribute("aria-expanded", String(!collapsed));
+  if (!isPhone()) localStorage.setItem(SIDEBAR_KEY, String(collapsed)); // opening it on a phone is not a preference
 }
 
 $("sidebar-toggle").addEventListener("click", () => {
   setSidebarCollapsed(sidebar.dataset.collapsed !== "true");
 });
 
-// Phones: the opened sidebar floats over the page, so it closes again after a choice or a tap outside.
-const isPhone = () => window.matchMedia("(max-width: 767px)").matches;
+// On a phone the opened sidebar closes again after a choice or a tap outside.
+$("sidebar-open").addEventListener("click", () => setSidebarCollapsed(false));
 $("sidebar-backdrop").addEventListener("click", () => setSidebarCollapsed(true));
 
 const NAV_ACTIVE = ["bg-blue-50", "text-blue-600"];
