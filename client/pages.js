@@ -1724,7 +1724,8 @@ const auditPage = createReadOnlyTable($("view-audit"), {
     },
   ],
   controls: [searchControl("Search requests")],
-  pageSizes: [10, 25, 50],
+  pageSizes: [10, 25, 50, 100], // the log grows fast, so it also gets the largest page the API allows
+  pagerOnTop: true,
   emptyText: "Nothing has been recorded yet.",
 });
 
