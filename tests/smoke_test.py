@@ -32,7 +32,7 @@ if urllib.parse.urlsplit(DB).hostname not in ("127.0.0.1", "localhost"):
 # Set (even when empty) so nothing is filled in from a developer's server/.env.
 UNSET = {name: "" for name in ("DATABASE_URL", "SECRET_KEY", "FRONTEND_URL", "RENDER_EXTERNAL_URL",
                                "SMTP_HOST", "CORS_ORIGINS", "COOKIE_SECURE",
-                               "CLIENT_IP_HEADER", "PASSWORD_RESET_CODE")}
+                               "CLIENT_IP_HEADER", "PASSWORD_RESET_CODE", "ADMIN_EMAILS")}
 CLEAN = {**os.environ, "PYTHONDONTWRITEBYTECODE": "1"}
 for name in UNSET:
     CLEAN.pop(name, None)

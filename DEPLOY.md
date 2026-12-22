@@ -26,6 +26,7 @@ In the Render dashboard: **New > Blueprint**, pick this repository, and fill in 
 | `DATABASE_URL` | The connection string from step 1. |
 | `SMTP_HOST`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM` | For password reset emails. Leave blank to deploy without them; no reset email is then sent. |
 | `PASSWORD_RESET_CODE` | Optional, instead of email. See below. |
+| `ADMIN_EMAILS` | Optional. Emails, comma-separated, of accounts to make Admin. See "Make the first admin". |
 
 Free Render services block ports 25, 465 and 587, so the SMTP provider has to accept STARTTLS on
 port 2525 (Brevo, Mailgun and SendGrid do).
@@ -60,7 +61,12 @@ that **Settings > Auto-Deploy** reads **After CI Checks Pass**, and set it there
 
 ## 4. Make the first admin
 
-Create your account in the app. The free plan has no shell, so run this on your own computer from
+The easiest way: create your account in the app, then set `ADMIN_EMAILS` to your email in the Render
+service's **Environment** tab (several emails are separated by commas). The service restarts, and on
+every start each listed account that exists is made Admin. Signing up with a listed email before the
+account exists grants nothing, because emails aren't verified.
+
+Or, without that variable: the free plan has no shell, so run this on your own computer from
 `server/`, pointed at the production database:
 
 ```powershell

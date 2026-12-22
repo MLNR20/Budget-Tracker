@@ -75,6 +75,12 @@ PASSWORD_RESET_CODE: str = os.environ.get("PASSWORD_RESET_CODE", "").strip()
 if PASSWORD_RESET_CODE and len(PASSWORD_RESET_CODE) < 16:
     raise RuntimeError("PASSWORD_RESET_CODE must be at least 16 characters")
 
+# Accounts that are made Admin on every start, comma-separated. An account must already exist: signing
+# up with one of these emails grants nothing, because emails aren't verified.
+ADMIN_EMAILS: list[str] = [
+    email.strip().lower() for email in os.environ.get("ADMIN_EMAILS", "").split(",") if email.strip()
+]
+
 # A request header in which the host's edge puts the visitor's address, for rate limiting. Without it
 # the last X-Forwarded-For entry is used.
 CLIENT_IP_HEADER: str = os.environ.get("CLIENT_IP_HEADER", "")

@@ -6,7 +6,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 
-from config import CORS_ORIGINS
+from config import ADMIN_EMAILS, CORS_ORIGINS
 from database import SessionLocal, init_db
 from dependencies import build_permission_service
 from listeners import AuditListener
@@ -33,6 +33,7 @@ from services import (
     NotFoundError,
     RateLimitError,
 )
+from services.admin_bootstrap import grant_configured_admins
 
 
 @asynccontextmanager
@@ -42,6 +43,7 @@ async def lifespan(app: FastAPI):
         permissions = build_permission_service(db)
         permissions.roles.ensure_built_in_roles()  # before the pages: User is granted them
         permissions.sync_pages()
+        grant_configured_admins(db, ADMIN_EMAILS)
     yield
 
 

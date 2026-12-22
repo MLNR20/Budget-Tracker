@@ -20,6 +20,9 @@ services:
         value: CF-Connecting-IP
       - key: APP_TIMEZONE
         value: Asia/Manila
+      # Accounts made Admin on every start, comma-separated emails. They must already have signed up.
+      - key: ADMIN_EMAILS
+        sync: false
       # Optional owner-only code that resets a password without email (16+ characters). See DEPLOY.md.
       - key: PASSWORD_RESET_CODE
         sync: false
