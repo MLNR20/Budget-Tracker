@@ -27,7 +27,7 @@ from repositories import (
 from repositories.refresh_token_repository import RefreshTokenRepository
 from repositories.transaction_repository import TransactionRepository
 from repositories.user_repository import UserRepository
-from schemas.pagination import MAX_PAGE_SIZE, PageParams, SortDirection
+from schemas.pagination import DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE, PageParams, SortDirection
 from security import decode_access_token
 from services import (
     AccountService,
@@ -88,7 +88,7 @@ ClientIp = Annotated[str, Depends(get_client_ip)]
 
 def get_page_params(
     page: int = Query(1, ge=1, le=1_000_000),
-    page_size: int = Query(10, ge=1, le=MAX_PAGE_SIZE),
+    page_size: int = Query(DEFAULT_PAGE_SIZE, ge=1, le=MAX_PAGE_SIZE),
     search: str | None = Query(None, max_length=100),
     sort_by: str | None = Query(None, max_length=30),
     sort_dir: SortDirection = SortDirection.asc,

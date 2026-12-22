@@ -419,7 +419,6 @@ const LAST_PAGE = 1_000_000; // the server answers with the real last page
  *   fetchPage(query),         // -> { items, total, page }
  *   controls,                 // [{ name, type: "search" | "select", label, options }]
  *   pageSizes, onError,
- *   pagerOnTop,               // also draw the pager above the table (for long lists)
  *   columns: [{ label, sortKey, align: "right", render(row) -> HTML }],
  *   actions: [{ name, label, icon, needs, visible(row), onClick(row, button) }],  // label/icon may be functions
  *   emptyText, filteredEmptyText,
@@ -570,12 +569,7 @@ function createDataTable(host, config) {
       layout: {
         topStart: null,
         topEnd: null,
-        top: [
-          ...(search ? ["search"] : []),
-          "pageLength",
-          ...filterControls.map(filterSelect),
-          ...(config.pagerOnTop ? [{ paging: { firstLast: false } }] : []),
-        ],
+        top: [...(search ? ["search"] : []), "pageLength", ...filterControls.map(filterSelect)],
         bottomStart: "info",
         bottomEnd: { paging: { firstLast: false } },
       },

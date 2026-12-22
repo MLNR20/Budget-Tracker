@@ -7,7 +7,7 @@ from pydantic import BaseModel
 
 from entities.base_entity import BaseEntity
 from repositories import BaseRepository
-from schemas.pagination import Page, PageParams, SortDirection
+from schemas.pagination import DEFAULT_PAGE_SIZE, Page, PageParams, SortDirection
 from services.exceptions import BusinessRuleError
 
 E = TypeVar("E", bound=BaseEntity)
@@ -18,7 +18,8 @@ class PaginationService(Generic[E, R]):
     """Pages, searches and sorts the rows of one repository.
 
     The repository decides what can be searched (`searchable`) and sorted (`sortable`); this
-    service validates the request, asks for the page and wraps it in a `Page`.
+    service validates the request, asks for the page and wraps it in a `Page`. A page holds
+    `DEFAULT_PAGE_SIZE` (10) rows unless the request names another size.
 
         PaginationService(self.banks, BankResponse).page(params, user_id=user_id)
 
@@ -42,10 +43,12 @@ class PaginationService(Generic[E, R]):
         """
         convert = to_items or self._default_items
         self._check_sort(params.sort_by)
+        # Ten rows unless a real size was asked for; a zero would also divide by zero below.
+        page_size = params.page_size if params.page_size >= 1 else DEFAULT_PAGE_SIZE
 
         rows, total, page = self.repository.paginate(
             page=params.page,
-            page_size=params.page_size,
+            page_size=page_size,
             search=(params.search or "").strip() or None,
             sort_by=params.sort_by,
             descending=params.sort_dir is SortDirection.desc,
@@ -55,8 +58,8 @@ class PaginationService(Generic[E, R]):
             items=list(convert(rows)),
             total=total,
             page=page,
-            page_size=params.page_size,
-            pages=max(1, ceil(total / params.page_size)),
+            page_size=page_size,
+            pages=max(1, ceil(total / page_size)),
         )
 
     def _check_sort(self, sort_by: str | None) -> None:

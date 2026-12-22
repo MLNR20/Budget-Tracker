@@ -3,6 +3,7 @@ from typing import Generic, TypeVar
 
 from pydantic import BaseModel
 
+DEFAULT_PAGE_SIZE = 10  # rows per page unless the client asks for another size
 MAX_PAGE_SIZE = 100
 
 T = TypeVar("T")
@@ -17,7 +18,7 @@ class PageParams(BaseModel):
     """What a client may ask of any paged list."""
 
     page: int = 1
-    page_size: int = 10
+    page_size: int = DEFAULT_PAGE_SIZE
     search: str | None = None
     sort_by: str | None = None  # each list has its own whitelist; None = the list's default order
     sort_dir: SortDirection = SortDirection.asc
