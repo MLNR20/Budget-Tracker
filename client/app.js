@@ -352,6 +352,10 @@ $("sidebar-toggle").addEventListener("click", () => {
   setSidebarCollapsed(sidebar.dataset.collapsed !== "true");
 });
 
+// Phones: the opened sidebar floats over the page, so it closes again after a choice or a tap outside.
+const isPhone = () => window.matchMedia("(max-width: 767px)").matches;
+$("sidebar-backdrop").addEventListener("click", () => setSidebarCollapsed(true));
+
 const NAV_ACTIVE = ["bg-blue-50", "text-blue-600"];
 const NAV_INACTIVE = ["text-slate-600", "hover:bg-slate-100"];
 
@@ -440,7 +444,10 @@ function showView(name) {
 }
 
 document.querySelectorAll("[data-view]").forEach((btn) =>
-  btn.addEventListener("click", () => showView(btn.dataset.view))
+  btn.addEventListener("click", () => {
+    showView(btn.dataset.view);
+    if (isPhone()) setSidebarCollapsed(true);
+  })
 );
 
 async function enterApp() {
@@ -450,8 +457,8 @@ async function enterApp() {
   await catchUpRecurring(); // create anything that came due since the last visit, before loading
   refreshNumbers(); // fire and forget: each renders when the API responds
 
-  const stored = localStorage.getItem(SIDEBAR_KEY);
-  setSidebarCollapsed(stored === null ? window.innerWidth < 768 : stored === "true");
+  // Phones always start collapsed; elsewhere the last choice is kept.
+  setSidebarCollapsed(isPhone() || localStorage.getItem(SIDEBAR_KEY) === "true");
 
   $("auth-view").classList.add("hidden");
   $("app-view").classList.remove("hidden");
