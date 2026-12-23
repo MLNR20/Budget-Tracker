@@ -790,16 +790,16 @@ const STAT_TONES = {
  */
 function createStatCard(parent, { label, icon, tone = "blue" }) {
   const colors = STAT_TONES[tone];
-  const card = element("div", { className: "panel" });
-  // Label and icon on top, the value below them using the card's full width.
-  const top = element("div", { className: "flex items-start justify-between gap-3" });
+  const card = element("div", { className: "panel flex items-center gap-4" });
+  // Icon tile on the left, label and value stacked beside it.
+  const text = element("div", { className: "min-w-0" });
   const tile = element("span", {
     className: `flex size-10 shrink-0 items-center justify-center rounded-xl ${colors.tile}`,
   });
   tile.innerHTML = `<i class="bi bi-${escapeHtml(icon)} text-xl"></i>`;
-  top.append(element("p", { className: "text-sm text-slate-500", text: label }), tile);
-  const value = element("h3", { className: `-mt-2 truncate text-2xl font-semibold ${colors.value}` });
-  card.append(top, value);
+  const value = element("h3", { className: `truncate text-2xl font-semibold ${colors.value}` });
+  text.append(element("p", { className: "text-sm text-slate-500", text: label }), value);
+  card.append(tile, text);
   parent.append(card);
 
   return {
