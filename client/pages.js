@@ -1261,7 +1261,7 @@ async function loadProfile() {
   }
 
   view.innerHTML = `
-    <div class="p-4">
+    <div class="page">
       <section class="panel">
         <div data-part="header"></div>
         <div data-part="summary" class="mb-6 flex items-center gap-4 rounded-xl bg-slate-50 p-4"></div>

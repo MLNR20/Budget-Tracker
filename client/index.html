@@ -68,12 +68,10 @@
       .table-empty .dt-paging { @apply hidden; }
     }
 
-    /* Sidebar collapsed: the page takes the whole screen. Outside the layers so it beats utilities. */
-    #sidebar[data-collapsed="true"] ~ div main > div { max-width: none; }
-    /* A page made of one panel is also as tall as the screen (less the padding around it: py-6 here plus p-4 on the page). */
-    #sidebar[data-collapsed="true"] ~ div main .p-4 > .panel:only-child { min-height: calc(100dvh - 5rem); }
+    /* A page made of one panel is as tall as the screen (less the p-6 above and below it). */
+    main .page > .panel:only-child { min-height: calc(100dvh - 3rem); }
     @media (max-width: 767px) { /* less the 3rem phone header */
-      #sidebar ~ div main .p-4 > .panel:only-child { min-height: calc(100dvh - 8rem); }
+      main .page > .panel:only-child { min-height: calc(100dvh - 6rem); }
     }
   </style>
 
@@ -282,10 +280,10 @@
         <span class="font-semibold text-blue-600"><i class="bi bi-wallet2 mr-2"></i>Budget Tracker</span>
       </header>
       <main class="min-h-0 flex-1 overflow-y-auto overscroll-contain">
-        <div class="mx-auto max-w-screen-xl px-2 py-6">
+        <div class="w-full p-6">
 
           <!-- Dashboard -->
-          <section id="view-dashboard" class="hidden p-2">
+          <section id="view-dashboard" class="hidden">
             <h2 class="mb-4 text-2xl font-semibold">Dashboard</h2>
 
             <!-- Balance, income and expenses: stat cards added by pages.js -->

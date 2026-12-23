@@ -678,7 +678,7 @@ function createDataTable(host, config) {
  */
 function createReadOnlyTable(host, { title, description, softDelete, onPrint, ...tableConfig }) {
   host.innerHTML = `
-    <div class="p-4">
+    <div class="page">
       <section class="panel">
         <div data-part="header"></div>
         <p data-part="error" class="mb-4 hidden rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700" role="alert"></p>
@@ -864,7 +864,7 @@ function createPageHeader(host, { title, description }) {
  */
 function createCrudPage(host, config) {
   host.innerHTML = `
-    <div class="p-4">
+    <div class="page">
       <section class="panel">
         <div data-part="header"></div>
         <p data-part="error" class="mb-4 hidden rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700" role="alert"></p>
