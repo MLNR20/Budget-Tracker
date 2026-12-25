@@ -33,6 +33,7 @@
       .nav-label { @apply px-3 pt-3 pb-1 text-xs font-medium text-slate-400 group-data-[collapsed=true]:hidden; }
 
       /* DataTables: only its script is loaded, so the look is defined here. */
+      .panel:has(.dt-container) { @apply p-6; }
       .dt-container { @apply text-sm; }
       .dt-layout-row:not(.dt-layout-table) { @apply flex flex-wrap items-center justify-between gap-3; }
       .dt-layout-row:first-child:not(.dt-layout-table) { @apply mb-4; }
