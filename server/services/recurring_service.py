@@ -50,7 +50,7 @@ class RecurringTransactionService:
 
     def create(self, user_id: int, data: RecurringCreate) -> RecurringTransaction:
         if data.start_date < local_today() - timedelta(days=MAX_BACKFILL_DAYS):
-            raise BusinessRuleError("The start date can't be more than a year in the past.")
+            raise BusinessRuleError("The start date can't be more than a year in the past.", field="start_date")
         rule = self.recurring.add(
             RecurringTransaction(
                 user_id=user_id,
@@ -76,7 +76,7 @@ class RecurringTransactionService:
             k: v for k, v in data.model_dump(exclude_unset=True).items() if v is not None or k == "end_date"
         }
         if values.get("end_date") is not None and values["end_date"] < rule.start_date:
-            raise BusinessRuleError("The end date can't be before the start date.")
+            raise BusinessRuleError("The end date can't be before the start date.", field="end_date")
 
         resuming = values.get("is_active") is True and not rule.is_active
         rule = self.recurring.update(rule, values)

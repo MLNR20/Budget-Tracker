@@ -1,9 +1,10 @@
 class ServiceError(Exception):
     """Base class for errors raised by the service layer (mapped to HTTP in main.py)."""
 
-    def __init__(self, message: str):
+    def __init__(self, message: str, field: str | None = None):
         super().__init__(message)
         self.message = message
+        self.field = field  # the request field at fault, so a form can show it beside its input
 
 
 class NotFoundError(ServiceError):

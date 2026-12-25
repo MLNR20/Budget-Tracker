@@ -52,7 +52,7 @@ class CardService:
     def create(self, user_id: int, data: CardCreate) -> Card:
         budget = self.budgets.get_for_user(data.budget_id, user_id)
         if budget is None:
-            raise NotFoundError("Budget not found")
+            raise NotFoundError("Budget not found", field="budget_id")
         self._ensure_own_bank(data.bank_id, user_id)
         self._ensure_fits(budget, data.amount)
         return self.cards.add(Card(user_id=user_id, **data.model_dump()))
@@ -74,7 +74,7 @@ class CardService:
 
     def _ensure_own_bank(self, bank_id: int | None, user_id: int) -> None:
         if bank_id is not None and self.banks.get_for_user(bank_id, user_id) is None:
-            raise NotFoundError("Bank not found")
+            raise NotFoundError("Bank not found", field="bank_id")
 
     def _ensure_fits(
         self, budget: Budget, amount: Decimal, exclude_card_id: int | None = None
@@ -83,5 +83,5 @@ class CardService:
         if allocated + amount > budget.current_amount:
             remaining = budget.current_amount - allocated
             raise BusinessRuleError(
-                f"Not enough left in budget to split: {remaining} available, {amount} requested"
+                f"Not enough left in budget to split: {remaining} available, {amount} requested", field="amount"
             )

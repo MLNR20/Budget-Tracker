@@ -78,7 +78,7 @@ class BudgetService:
             allocated = self.cards.allocated_total(budget.id)
             if values["current_amount"] < allocated:
                 raise BusinessRuleError(
-                    f"Budget can't drop below the {allocated} already split into cards"
+                    f"Budget can't drop below the {allocated} already split into cards", field="current_amount"
                 )
         return self.budgets.update(budget, values)
 

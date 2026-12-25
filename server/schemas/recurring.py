@@ -1,7 +1,7 @@
 from datetime import date, datetime
 from decimal import Decimal
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, ValidationInfo, field_validator
 
 from entities.recurring_transaction import Frequency
 from entities.transaction import TransactionType
@@ -16,11 +16,13 @@ class RecurringCreate(BaseModel):
     start_date: date
     end_date: date | None = None
 
-    @model_validator(mode="after")
-    def _end_not_before_start(self):
-        if self.end_date is not None and self.end_date < self.start_date:
-            raise ValueError("end_date can't be before start_date")
-        return self
+    @field_validator("end_date")
+    @classmethod
+    def _end_not_before_start(cls, value: date | None, info: ValidationInfo):
+        start = info.data.get("start_date")  # missing when it is itself invalid
+        if value is not None and start is not None and value < start:
+            raise ValueError("The end date can't be before the start date.")
+        return value
 
 
 class RecurringUpdate(BaseModel):

@@ -34,7 +34,7 @@ class AnalyticsService:
         UTC), because transactions are stored in UTC but the user thinks in local days.
         """
         if date_from and date_to and date_from > date_to:
-            raise BusinessRuleError("Start date must be on or before the end date")
+            raise BusinessRuleError("Start date must be on or before the end date", field="date_to")
 
         tz = timezone(timedelta(minutes=tz_offset_minutes))
         rows = [

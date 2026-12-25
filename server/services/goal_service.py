@@ -136,7 +136,7 @@ class GoalService:
         new_target = values.get("target_date")
         if new_target is not None:
             if new_target < goal.start_date:
-                raise BusinessRuleError("The target date can't be before the start date.")
+                raise BusinessRuleError("The target date can't be before the start date.", field="target_date")
             late = [
                 e for e in self.expenses.list_for_user(user_id)
                 if e.goal_id == goal.id and e.planned_date and e.planned_date > new_target
@@ -144,7 +144,7 @@ class GoalService:
             if late:
                 raise BusinessRuleError(
                     f"{len(late)} planned expense(s) are dated after that target date. "
-                    "Move or delete them first."
+                    "Move or delete them first.", field="target_date"
                 )
         self.goals.update(goal, values)
         return self._detail(goal, user_id)
@@ -166,7 +166,7 @@ class GoalService:
             other = self.goals.get(existing.goal_id)
             raise BusinessRuleError(
                 f'That budget already funds the goal "{other.name if other else "another goal"}". '
-                "Remove it from there first."
+                "Remove it from there first.", field="budget_id"
             )
         self.links.add(GoalBudget(user_id=user_id, goal_id=goal.id, budget_id=budget_id))
         return self._detail(goal, user_id)
@@ -223,7 +223,7 @@ class GoalService:
     @staticmethod
     def _check_date_in_range(goal: Goal, planned: date | None) -> None:
         if planned is not None and goal.target_date is not None and planned > goal.target_date:
-            raise BusinessRuleError("An expense can't be planned after the goal's target date.")
+            raise BusinessRuleError("An expense can't be planned after the goal's target date.", field="planned_date")
 
     @staticmethod
     def _response(goal: Goal, budgets: Sequence[Budget], expenses: Sequence[GoalExpense], today: date) -> GoalResponse:

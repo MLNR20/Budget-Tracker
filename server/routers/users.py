@@ -54,7 +54,7 @@ def update_me(data: UserUpdate, current_user: CurrentUser, users: UserRepo, auth
     if email_changes:
         # The email receives password resets, so an access token alone mustn't be able to move it.
         if not current_password:
-            raise BusinessRuleError("Enter your current password to change your email.")
+            raise BusinessRuleError("Enter your current password to change your email.", field="current_password")
         auth.confirm_password(current_user, current_password)
         if users.get_by_email(values["email"]):
             raise HTTPException(status.HTTP_409_CONFLICT, "Email already registered")

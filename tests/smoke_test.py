@@ -124,6 +124,7 @@ def run_checks():
     check("bank name is trimmed", bank["name"] == "BDO", bank)
     status, _, body = call("POST", "/banks", {"name": "bdo"})
     check("a bank name is used once per user", status == 422, body)
+    check("the error names its field", "name" in body.get("errors", {}), body)
     status, _, body = call("PATCH", f"/banks/{bank['id']}", {"name": "BPI"})
     check("update bank", status == 200 and body["name"] == "BPI" and body["icon"] == "briefcase", body)
     status, _, body = call("GET", f"/banks/{bank['id']}")

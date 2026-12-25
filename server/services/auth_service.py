@@ -100,7 +100,7 @@ class AuthService:
         if not verify_password(password, user.hashed_password):
             # A rule error (422), not an authentication error: a 401 would make the client think
             # its session had expired and sign the user out.
-            raise BusinessRuleError("Your current password is incorrect.")
+            raise BusinessRuleError("Your current password is incorrect.", field="current_password")
         limiter.clear(PASSWORD_CHECK_BY_USER, key)
 
     def cancel_reset_links(self, user: User) -> None:
@@ -111,7 +111,7 @@ class AuthService:
         """For a signed-in user who knows their current password (see PasswordResetService otherwise)."""
         self.confirm_password(user, current_password)
         if current_password == new_password:
-            raise BusinessRuleError("Choose a password different from your current one.")
+            raise BusinessRuleError("Choose a password different from your current one.", field="new_password")
         self.users.update(user, {"hashed_password": hash_password(new_password)})
         self.cancel_reset_links(user)
         # Like a reset: sign out everywhere, so a stolen session can't outlive the change.

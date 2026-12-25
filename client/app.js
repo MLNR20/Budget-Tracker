@@ -66,6 +66,16 @@ function escapeHtml(str) {
 let token = null;
 let currentUser = null;
 
+// The server's complaints by request field, e.g. { name: "..." }, for forms to show.
+function errorFields(data) {
+  if (!Array.isArray(data?.detail)) return data?.errors || {};
+  const fields = {};
+  for (const { loc = [], msg } of data.detail) {
+    if (loc[1] !== undefined) fields[loc[1]] ??= msg.replace(/^Value error, /, "");
+  }
+  return fields;
+}
+
 function errorMessage(detail) {
   if (typeof detail === "string") return detail;
   if (Array.isArray(detail)) {
@@ -129,7 +139,7 @@ async function api(path, opts = {}, retried = false) {
   if (blob && res.ok) return res.blob(); // a file download; errors are still JSON
 
   const data = await res.json().catch(() => null);
-  if (!res.ok) throw new Error(errorMessage(data && data.detail));
+  if (!res.ok) throw Object.assign(new Error(errorMessage(data && data.detail)), { fields: errorFields(data) });
   return data;
 }
 

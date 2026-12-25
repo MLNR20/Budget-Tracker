@@ -47,7 +47,7 @@ class AccountService:
         other = self.users.get_by_email(email)
         if other is not None:
             deleted = "" if other.is_active else " It was deleted: restore it instead."
-            raise BusinessRuleError(f"That email already has an account.{deleted}")
+            raise BusinessRuleError(f"That email already has an account.{deleted}", field="email")
 
     def create(self, data: AccountCreate) -> AccountResponse:
         email = data.email.lower()
@@ -72,7 +72,7 @@ class AccountService:
         role = self.roles.assignable(role_id) if role_id is not None else None
         if role is not None and account.id == actor.id and role.name != self.roles.role_of(actor.id):
             # Keeps the last administrator from locking everyone out.
-            raise BusinessRuleError("You can't change your own role.")
+            raise BusinessRuleError("You can't change your own role.", field="role_id")
         if "email" in values:
             values["email"] = values["email"].lower()
         email_changes = "email" in values and values["email"] != account.email

@@ -57,7 +57,7 @@ class RoleService:
     def assignable(self, role_id: int) -> Role:
         role = self.roles.get(role_id)
         if role is None or not role.is_active:
-            raise BusinessRuleError("Choose a role that exists.")
+            raise BusinessRuleError("Choose a role that exists.", field="role_id")
         return role
 
     def _active(self, role_id: int) -> Role:
@@ -71,7 +71,7 @@ class RoleService:
         for other in self.roles.list(limit=1000):
             if other.id != role_id and other.name.lower() == name.lower():
                 deleted = "" if other.is_active else " It was deleted: restore it instead."
-                raise BusinessRuleError(f'There is already a role called "{other.name}".{deleted}')
+                raise BusinessRuleError(f'There is already a role called "{other.name}".{deleted}', field="name")
 
     def create(self, data: RoleCreate) -> RoleResponse:
         self._check_name_is_free(data.name)
@@ -83,7 +83,7 @@ class RoleService:
         values = data.model_dump(exclude_none=True)
         if "name" in values and values["name"] != role.name:
             if role.name in _BUILT_IN:
-                raise BusinessRuleError(f"The {role.name} role can't be renamed.")
+                raise BusinessRuleError(f"The {role.name} role can't be renamed.", field="name")
             self._check_name_is_free(values["name"], role.id)
         return RoleResponse.model_validate(self.roles.update(role, values))
 

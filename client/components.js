@@ -6,6 +6,8 @@
 /* ------------------------------------------------------------------ */
 
 let componentCount = 0;
+const EMAIL_FORMAT = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const MAX_AMOUNT = 9999999999.99;
 
 function element(tag, { className = "", text = "", ...properties } = {}) {
   const node = document.createElement(tag);
@@ -40,14 +42,16 @@ function fillSelect(select, options) {
  *     options,                  // select and icons
  *     value,                    // default value, or a function returning it
  *     disabled,
- *     required, requiredMessage, min, max, step, minMessage, maxLength, placeholder, rows,
+ *     required, requiredMessage, min, max, step, minMessage, minLength, maxLength,
+ *     placeholder, rows,
  *     nullable,                 // send null instead of "" when left empty
  *     hideLabel, optional,      // label only for screen readers / "(optional)" suffix
  *     span,                     // grid classes for this field
  *     keywords,                 // icons: { icon: "extra words the search also matches" }
  *     validate(value, values),  // return an error message, or nothing
  *   }],
- *   onSubmit(values, form),     // may be async; a thrown error is shown in the form
+ *   onSubmit(values, form),     // may be async; a thrown error is shown in the form, or under
+ *                               // the fields it names in `error.fields` ({ name: message })
  *   onCancel(), onChange(values, form),
  * })
  * A form with an "icons" field is split in two: the inputs on the left, and on the right the
@@ -113,7 +117,7 @@ function createDynamicForm(host, config) {
       input = element("input", { id, type, className: "input" });
     }
 
-    for (const attribute of ["placeholder", "min", "max", "step", "maxLength", "autocomplete"]) {
+    for (const attribute of ["placeholder", "min", "max", "step", "minLength", "maxLength", "autocomplete"]) {
       if (field[attribute] !== undefined && type !== "icons" && type !== "select") {
         input.setAttribute(attribute.toLowerCase(), field[attribute]);
       }
@@ -222,7 +226,36 @@ function createDynamicForm(host, config) {
     if (field.type === "number" && value !== "" && field.min !== undefined && Number(value) < field.min) {
       return field.minMessage || `${field.label} must be at least ${field.min}.`;
     }
+    if (value !== "") {
+      if (field.type === "email" && !EMAIL_FORMAT.test(value)) return "Enter a valid email address.";
+      if (field.minLength && value.length < field.minLength) return `Use at least ${field.minLength} characters.`;
+      if (field.type === "number") {
+        // The server stores amounts as 12 digits, 2 of them decimals.
+        if (!/^-?\d*(\.\d{0,2})?$/.test(value)) return "Use at most 2 decimal places.";
+        if (Math.abs(Number(value)) > MAX_AMOUNT) return "That number is too large.";
+      }
+      if (field.type === "date" && input.validity.rangeOverflow) return "Pick an earlier date.";
+      if (field.type === "date" && input.validity.rangeUnderflow) return "Pick a later date.";
+    }
     return field.validate?.(value, all) || "";
+  }
+
+  // Puts each server complaint under its own input. False if there is none for a field that
+  // can be seen, so the caller shows the message for the whole form instead.
+  function showServerErrors(errors = {}) {
+    let first = null;
+    let unplaced = false;
+    for (const [name, message] of Object.entries(errors)) {
+      const entry = fields.get(name);
+      if (!entry || entry.input.disabled || entry.wrapper.classList.contains("hidden")) {
+        unplaced = true;
+        continue;
+      }
+      setFieldError(entry, message);
+      first ??= entry;
+    }
+    first?.input.focus();
+    return Boolean(first) && !unplaced;
   }
 
   function validate() {
@@ -311,7 +344,7 @@ function createDynamicForm(host, config) {
       await config.onSubmit(values(), api);
     } catch (err) {
       // e.g. a server rule such as "Not enough left in budget to split"
-      if (err.message !== "Unauthorized") api.setError(err.message);
+      if (err.message !== "Unauthorized" && !showServerErrors(err.fields)) api.setError(err.message);
     } finally {
       submit.disabled = false;
     }

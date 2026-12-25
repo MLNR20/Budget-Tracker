@@ -45,4 +45,4 @@ class BankService:
         self, user_id: int, name: str, exclude_bank_id: int | None = None
     ) -> None:
         if self.banks.name_taken(user_id, name, exclude_bank_id):
-            raise BusinessRuleError(f'You already have a bank named "{name}"')
+            raise BusinessRuleError(f'You already have a bank named "{name}"', field="name")
