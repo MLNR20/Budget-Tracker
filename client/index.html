@@ -71,7 +71,7 @@
     }
 
     /* A page made of one panel is as tall as the screen (less the p-6 above and below it). */
-    main .page > .panel:only-child { min-height: calc(100dvh - 6rem); } /* and the 3rem top bar */
+    main .page > .panel:only-child { min-height: calc(100dvh - 6.5rem); } /* and the 3.5rem top bar */
   </style>
 
   <!-- Icons only (Bootstrap Icons font) -->
@@ -176,16 +176,14 @@
           max-md:absolute max-md:inset-y-0 max-md:left-0 max-md:z-30 max-md:data-[collapsed=false]:shadow-xl
           max-md:data-[collapsed=true]:invisible max-md:data-[collapsed=true]:w-64 max-md:data-[collapsed=true]:-translate-x-full">
         <!-- Phones: no rail. The sidebar is off screen until opened, then slides over the page. -->
-        <!-- The collapsed rail keeps the logo, with the toggle under it. -->
-        <div class="flex h-14 shrink-0 items-center justify-between border-b border-slate-200 px-4
-          md:group-data-[collapsed=true]:h-auto md:group-data-[collapsed=true]:flex-col md:group-data-[collapsed=true]:gap-2 md:group-data-[collapsed=true]:py-3">
+        <!-- As tall as the top bar, so their lower borders form one line. -->
+        <div class="flex h-14 shrink-0 items-center justify-between border-b border-slate-200 px-4 md:group-data-[collapsed=true]:justify-center">
           <span class="flex items-center gap-2 whitespace-nowrap font-semibold text-blue-600">
             <img src="favicon.svg" alt="" class="size-8" />
             <span class="group-data-[collapsed=true]:hidden">Budget Tracker</span>
           </span>
-          <button id="sidebar-toggle" type="button" class="btn-icon" aria-label="Toggle sidebar" aria-expanded="true">
-            <i class="bi bi-layout-sidebar max-md:hidden"></i>
-            <i class="bi bi-x-lg md:hidden"></i><!-- closes it on phones -->
+          <button id="sidebar-close" type="button" class="btn-icon md:hidden" aria-label="Close menu">
+            <i class="bi bi-x-lg"></i>
           </button>
         </div>
 
@@ -274,8 +272,11 @@
 
       <!-- Right side: the scrolling page content -->
       <div class="flex min-h-0 min-w-0 flex-1 flex-col">
-      <!-- Top bar: today's date and time and the bell; on phones also the menu button. -->
-      <header class="flex h-12 shrink-0 items-center gap-3 border-b border-slate-200 bg-white px-3 md:px-6">
+      <!-- Top bar: the sidebar toggle (a menu button on phones), today's date and time, and the bell. -->
+      <header class="flex h-14 shrink-0 items-center gap-3 border-b border-slate-200 bg-white px-3 md:px-6">
+        <button id="sidebar-toggle" type="button" class="btn-icon max-md:hidden" aria-label="Toggle sidebar" aria-controls="sidebar" aria-expanded="true">
+          <i class="bi bi-layout-sidebar"></i>
+        </button>
         <button id="sidebar-open" type="button" class="btn-icon md:hidden" aria-label="Open menu" aria-controls="sidebar">
           <i class="bi bi-list text-lg leading-none"></i>
         </button>

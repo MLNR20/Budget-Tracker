@@ -390,6 +390,7 @@ $("sidebar-toggle").addEventListener("click", () => {
 
 // On a phone the opened sidebar closes again after a choice or a tap outside.
 $("sidebar-open").addEventListener("click", () => setSidebarCollapsed(false));
+$("sidebar-close").addEventListener("click", () => setSidebarCollapsed(true));
 $("sidebar-backdrop").addEventListener("click", () => setSidebarCollapsed(true));
 
 const NAV_ACTIVE = ["bg-blue-50", "text-blue-600"];
