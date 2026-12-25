@@ -13,6 +13,7 @@ class CardCreate(BaseModel):
     bank_id: int | None = None
     name: str = Field(min_length=1, max_length=100)
     amount: Decimal = Field(default=Decimal("0.00"), ge=0, max_digits=12, decimal_places=2)
+    balance: Decimal = Field(default=Decimal("0.00"), ge=0, max_digits=12, decimal_places=2)
     icon: str = Field(default="wallet2", pattern=ICON_PATTERN)
 
 
@@ -21,6 +22,7 @@ class CardUpdate(BaseModel):
     name: str | None = Field(default=None, min_length=1, max_length=100)
     amount: Decimal | None = Field(default=None, ge=0, max_digits=12, decimal_places=2)
     icon: str | None = Field(default=None, pattern=ICON_PATTERN)
+    balance: Decimal | None = Field(default=None, ge=0, max_digits=12, decimal_places=2)
 
 
 class CardResponse(BaseModel):
@@ -32,6 +34,7 @@ class CardResponse(BaseModel):
     bank_id: int | None
     name: str
     amount: Decimal
+    balance: Decimal
     icon: str
     date_created: datetime
     date_updated: datetime

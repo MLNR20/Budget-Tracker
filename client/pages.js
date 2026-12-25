@@ -71,6 +71,20 @@ const amountField = (value, extra = {}) => ({
   ...extra,
 });
 
+// A card's balance: zero or more.
+const balanceField = (value = "0.00") => ({
+  name: "balance",
+  label: "Balance",
+  type: "number",
+  min: 0,
+  step: "0.01",
+  placeholder: "0.00",
+  required: true,
+  requiredMessage: "Enter a balance of 0 or more.",
+  minMessage: "Enter a balance of 0 or more.",
+  value,
+});
+
 const descriptionField = (value, placeholder) => ({
   name: "description",
   label: "Description",
@@ -422,6 +436,11 @@ const cardsPage = createCrudPage($("view-cards"), {
         align: "right",
         render: (c) => `<span class="whitespace-nowrap font-medium">${money(c.amount)}</span>`,
       },
+      {
+        label: "Balance",
+        align: "right",
+        render: (c) => `<span class="whitespace-nowrap">${money(c.balance)}</span>`,
+      },
     ],
     controls: [
       searchControl("Search cards"),
@@ -452,6 +471,7 @@ const cardsPage = createCrudPage($("view-cards"), {
         ...banks,
         cardNameField(card?.name),
         amountField(card?.amount),
+        balanceField(card?.balance),
       ],
       onChange: (values, form) => {
         const budget = budgets.find((b) => b.id === Number(values.budget_id));
@@ -570,7 +590,7 @@ async function openSplitForm(budget, page) {
     submitLabel: "Add card",
     submitIcon: "plus-lg",
     layout: "grid gap-4 sm:grid-cols-2",
-    fields: [iconField(), ...banks, cardNameField(), amountField()],
+    fields: [iconField(), ...banks, cardNameField(), amountField(), balanceField()],
     onChange: (_values, form) => form.setHint("amount", `${money(left)} left to split.`),
     onSubmit: async (values) => {
       await Services.cards.create({ ...withBankId(values), budget_id: budget.id });

@@ -134,6 +134,12 @@ def run_checks():
     check("banks reject an unknown sort", status == 422, body)
     linked = post("card with bank", "/cards", {"budget_id": budget["id"], "bank_id": bank["id"], "name": "Fare"})
     check("card keeps its bank", linked["bank_id"] == bank["id"], linked)
+    check("card balance starts at 0", float(linked["balance"]) == 0, linked)
+    for value in ("0", "250.75"):
+        status, _, body = call("PATCH", f"/cards/{linked['id']}", {"balance": value})
+        check(f"balance {value} accepted", status == 200 and float(body["balance"]) == float(value), body)
+    status, _, body = call("PATCH", f"/cards/{linked['id']}", {"balance": "-0.01"})
+    check("negative balance refused", status == 422, body)
     status, _, body = call("GET", "/cards/paged?search=Fare")
     check("card lists its bank name", body["items"][0]["bank_name"] == "BPI", body)
     status, _, body = call("PATCH", f"/cards/{linked['id']}", {"bank_id": None})

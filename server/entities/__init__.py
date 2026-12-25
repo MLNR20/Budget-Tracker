@@ -1,4 +1,5 @@
 from entities.audit_log import AuditLog
+from entities.balance import Balance
 from entities.bank import Bank
 from entities.base_entity import BaseEntity
 from entities.budget import Budget
@@ -19,6 +20,7 @@ from entities.user_role import UserRole
 
 __all__ = [
     "AuditLog",
+    "Balance",
     "Bank",
     "BaseEntity",
     "Budget",
