@@ -6,6 +6,9 @@ from repositories import TransactionRepository
 from services.clock import local_date
 from services.exceptions import BusinessRuleError
 from services.reports import (
+    ExportedFile,
+    ExporterFactory,
+    ExportFormat,
     ExpenseLine,
     ExpenseReportData,
     ExpenseReportFactory,
@@ -19,16 +22,17 @@ class ExpenseReportService:
     def __init__(self, transactions: TransactionRepository):
         self.transactions = transactions
 
-    def pdf(
+    def export(
         self,
         user: User,
         report_type: ExpenseReportType,
+        file_format: ExportFormat,
         category: str | None = None,
         date_from: date | None = None,
         date_to: date | None = None,
         tz_offset_minutes: int = 0,
-    ) -> tuple[str, bytes]:
-        """Return `(filename, pdf bytes)`. Dates are in the caller's timezone, as in analytics."""
+    ) -> ExportedFile:
+        """The report as a file. Dates are in the caller's timezone, as in analytics."""
         if date_from and date_to and date_from > date_to:
             raise BusinessRuleError("Start date must be on or before the end date", field="date_to")
 
@@ -51,4 +55,5 @@ class ExpenseReportService:
             category=category,
         )
         report = ExpenseReportFactory.create(report_type, data)
-        return f"expenses-{report_type.value}-{data.generated_on}.pdf", report.render()
+        name = f"expenses-{report_type.value}-{data.generated_on}"
+        return ExporterFactory.create(file_format).export(report.document(), name)

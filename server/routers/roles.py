@@ -9,9 +9,10 @@ from schemas.access import (
     RoleResponse,
     RoleUpdate,
 )
-from routers.pdf import TzOffset, pdf_response
+from routers.downloads import FILE_RESPONSES, TzOffset, file_response
 from schemas.pagination import Page
-from services.list_report_service import list_pdf
+from services.list_report_service import export_list
+from services.reports import ExportFormat
 from services.reports.list_factory import ListReportType
 
 router = APIRouter(prefix="/roles", tags=["roles"], dependencies=[Depends(require_admin)])
@@ -23,13 +24,25 @@ def page_roles(service: RoleSvc, paging: Paging):
     return service.page(paging)
 
 
-@router.get(
-    "/pdf", response_class=Response, responses={200: {"content": {"application/pdf": {}}}}
-)
-def print_roles(admin: AdminUser, service: RoleSvc, paging: Paging, tz_offset_minutes: TzOffset = 0):
-    """The list as a PDF: every row matching `search`, in the `sort_by` order."""
-    return pdf_response(
-        *list_pdf(ListReportType.roles, service.page, admin, paging, tz_offset_minutes)
+@router.get("/options", response_model=list[RoleOption])
+def role_options(service: RoleSvc):
+    """The roles that can be assigned to an account."""
+    return service.options()
+
+
+@router.get("/{file_format}", response_class=Response, responses=FILE_RESPONSES)
+def export_roles(
+    file_format: ExportFormat,
+    admin: AdminUser,
+    service: RoleSvc,
+    paging: Paging,
+    tz_offset_minutes: TzOffset = 0,
+):
+    """The list as a PDF or CSV file: every row matching `search`, in the `sort_by` order."""
+    return file_response(
+        export_list(
+            ListReportType.roles, file_format, service.page, admin, paging, tz_offset_minutes
+        )
     )
 
 
@@ -37,12 +50,6 @@ def print_roles(admin: AdminUser, service: RoleSvc, paging: Paging, tz_offset_mi
 def delete_role(role_id: int, service: RoleSvc):
     """Soft delete: the row is kept and marked inactive."""
     service.soft_delete(role_id)
-
-
-@router.get("/options", response_model=list[RoleOption])
-def role_options(service: RoleSvc):
-    """The roles that can be assigned to an account."""
-    return service.options()
 
 
 @router.post("", response_model=RoleResponse, status_code=status.HTTP_201_CREATED)

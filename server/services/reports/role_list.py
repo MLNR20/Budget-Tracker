@@ -1,13 +1,18 @@
 from schemas.access import RoleResponse
-from services.reports.listing import ListPdfReport
+from services.reports.document import Cell, Column
+from services.reports.listing import ListReport
 
 
-class RoleListReport(ListPdfReport):
+class RoleListReport(ListReport):
     title = "Roles"
-    columns = ["Role", "Description", "Created", "Status"]
-    widths = [0.16, 0.56, 0.16, 0.12]
+    columns = [
+        Column("Role", 0.16),
+        Column("Description", 0.56),
+        Column("Created", 0.16),
+        Column("Status", 0.12),
+    ]
 
-    def row(self, item: RoleResponse) -> list[str]:
+    def row(self, item: RoleResponse) -> list[Cell]:
         return [
             item.name,
             item.description,

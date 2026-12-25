@@ -1,13 +1,19 @@
 from schemas.access import AccountResponse
-from services.reports.listing import ListPdfReport
+from services.reports.document import Cell, Column
+from services.reports.listing import ListReport
 
 
-class AccountListReport(ListPdfReport):
+class AccountListReport(ListReport):
     title = "Users"
-    columns = ["Name", "Email", "Role", "Created", "Status"]
-    widths = [0.23, 0.37, 0.12, 0.16, 0.12]
+    columns = [
+        Column("Name", 0.23),
+        Column("Email", 0.37),
+        Column("Role", 0.12),
+        Column("Created", 0.16),
+        Column("Status", 0.12),
+    ]
 
-    def row(self, item: AccountResponse) -> list[str]:
+    def row(self, item: AccountResponse) -> list[Cell]:
         return [
             f"{item.first_name} {item.last_name}",
             item.email,

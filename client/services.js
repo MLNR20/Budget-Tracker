@@ -44,10 +44,10 @@ const Services = {
     clear: () => api("/transactions", { method: "DELETE" }),
   },
   reports: {
-    // Resolves to the PDF file. query: { report, category, date_from, date_to, tz_offset_minutes }
-    expensesPdf: (query) => api(`/reports/expenses/pdf${toQueryString(query)}`, { blob: true }),
+    // Resolves to the file; format is "pdf" or "csv". query: { report, category, date_from, date_to, tz_offset_minutes }
+    expenses: (format, query) => api(`/reports/expenses/${format}${toQueryString(query)}`, { blob: true }),
     // list: "accounts" | "roles". query: { search, sort_by, sort_dir, tz_offset_minutes }
-    listPdf: (list, query) => api(`/${list}/pdf${toQueryString(query)}`, { blob: true }),
+    list: (list, format, query) => api(`/${list}/${format}${toQueryString(query)}`, { blob: true }),
   },
   budgets: {
     ...resourceService("/budgets"),

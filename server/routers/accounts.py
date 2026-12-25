@@ -2,9 +2,10 @@ from fastapi import APIRouter, Depends, Response, status
 
 from dependencies import AccountSvc, AdminUser, Paging, require_admin
 from schemas.access import AccountCreate, AccountResponse, AccountUpdate
-from routers.pdf import TzOffset, pdf_response
+from routers.downloads import FILE_RESPONSES, TzOffset, file_response
 from schemas.pagination import Page
-from services.list_report_service import list_pdf
+from services.list_report_service import export_list
+from services.reports import ExportFormat
 from services.reports.list_factory import ListReportType
 
 router = APIRouter(prefix="/accounts", tags=["accounts"], dependencies=[Depends(require_admin)])
@@ -16,13 +17,19 @@ def page_accounts(service: AccountSvc, paging: Paging):
     return service.page(paging)
 
 
-@router.get(
-    "/pdf", response_class=Response, responses={200: {"content": {"application/pdf": {}}}}
-)
-def print_accounts(admin: AdminUser, service: AccountSvc, paging: Paging, tz_offset_minutes: TzOffset = 0):
-    """The list as a PDF: every row matching `search`, in the `sort_by` order."""
-    return pdf_response(
-        *list_pdf(ListReportType.accounts, service.page, admin, paging, tz_offset_minutes)
+@router.get("/{file_format}", response_class=Response, responses=FILE_RESPONSES)
+def export_accounts(
+    file_format: ExportFormat,
+    admin: AdminUser,
+    service: AccountSvc,
+    paging: Paging,
+    tz_offset_minutes: TzOffset = 0,
+):
+    """The list as a PDF or CSV file: every row matching `search`, in the `sort_by` order."""
+    return file_response(
+        export_list(
+            ListReportType.accounts, file_format, service.page, admin, paging, tz_offset_minutes
+        )
     )
 
 

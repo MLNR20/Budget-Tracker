@@ -172,6 +172,12 @@ def run_checks():
         check(f"GET {path}", status == 200, body)
     status, _, body = call("GET", "/reports/expenses/pdf?tz_offset_minutes=480")
     check("expense PDF", status == 200 and body[:4] == b"%PDF", status)
+    status, head, body = call("GET", "/reports/expenses/csv?tz_offset_minutes=480")
+    text = body.decode("utf-8-sig")
+    check("expense CSV", status == 200 and head.get("content-type", "").startswith("text/csv")
+          and text.startswith("Date,Description,Category,Amount (PHP)") and ",Rice,Food,120.50" in text, text)
+    status, _, body = call("GET", "/reports/expenses/csv?report=category")
+    check("category CSV", status == 200 and b"Category,Expenses,Share (%),Amount (PHP)" in body, body)
 
     status, _, _ = call("GET", "/roles/paged")
     check("admin pages refused before admin", status == 403, status)
@@ -529,6 +535,11 @@ def check_user_management():
     for path in ("/roles/pdf", "/accounts/pdf"):
         status, body = boss("GET", path)
         check(f"GET {path}", status == 200 and body[:4] == b"%PDF", status)
+    for path, header in (("/roles/csv", b"Role,Description,Created,Status"),
+                         ("/accounts/csv", b"Name,Email,Role,Created,Status")):
+        status, body = boss("GET", path)
+        check(f"GET {path}", status == 200 and header in body, body[:200])
+    check("role options still answer", boss("GET", "/roles/options")[0] == 200)
     access = cookie = None
 
 

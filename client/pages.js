@@ -153,10 +153,19 @@ function openExpenseExport(page) {
   page.showError("");
   page.showInfo("");
   page.showForm({
-    title: "Export expenses to PDF",
-    submitLabel: "Download PDF",
+    title: "Export expenses",
+    submitLabel: "Download",
     submitIcon: "download",
     fields: [
+      {
+        name: "format",
+        label: "File type",
+        type: "select",
+        options: [
+          { value: "pdf", label: "PDF" },
+          { value: "csv", label: "CSV (spreadsheet)" },
+        ],
+      },
       {
         name: "report",
         label: "Report",
@@ -182,13 +191,13 @@ function openExpenseExport(page) {
           to && values.date_from && to < values.date_from ? "The end date can't be before the start date." : "",
       },
     ],
-    onSubmit: async (values) => {
-      const pdf = await Services.reports.expensesPdf({
+    onSubmit: async ({ format, ...values }) => {
+      const file = await Services.reports.expenses(format, {
         ...values,
         // Minutes east of UTC, so the dates match what this user sees.
         tz_offset_minutes: -new Date().getTimezoneOffset(),
       });
-      saveFile(pdf, `expenses-${values.report}-${todayIso()}.pdf`);
+      saveFile(file, `expenses-${values.report}-${todayIso()}.${format}`);
       page.closeForm();
     },
   });
@@ -203,7 +212,7 @@ const transactionPage = createCrudPage($("view-transactions"), {
   service: Services.transactions,
   showNew: "first", // newest first
   headerActions: [
-    { label: "Export expenses", icon: "file-earmark-pdf", className: "btn-secondary", onClick: openExpenseExport },
+    { label: "Export expenses", icon: "download", className: "btn-secondary", onClick: openExpenseExport },
   ],
   table: {
     columns: Object.values(transactionColumns),
@@ -1433,22 +1442,26 @@ const statusColumn = {
 const fullNameOf = (user) => `${user.first_name} ${user.last_name}`;
 
 // Downloads the whole list (not just the page on screen) with the table's search and sort.
-async function printList(list, { search, sort_by, sort_dir }) {
-  const pdf = await Services.reports.listPdf(list, {
+async function downloadList(list, format, { search, sort_by, sort_dir }) {
+  const file = await Services.reports.list(list, format, {
     search,
     sort_by,
     sort_dir,
     tz_offset_minutes: -new Date().getTimezoneOffset(),
   });
-  saveFile(pdf, `${list}-${todayIso()}.pdf`);
+  saveFile(file, `${list}-${todayIso()}.${format}`);
 }
 
-const printAction = (list) => ({
-  label: "Print PDF",
-  icon: "printer",
-  className: "btn-secondary",
-  onClick: (page) => printList(list, page.table.lastQuery()),
-});
+const exportActions = (list) =>
+  [
+    { format: "pdf", label: "Print PDF", icon: "printer" },
+    { format: "csv", label: "Export CSV", icon: "filetype-csv" },
+  ].map(({ format, label, icon }) => ({
+    label,
+    icon,
+    className: "btn-secondary",
+    onClick: (page) => downloadList(list, format, page.table.lastQuery()),
+  }));
 
 // The extra row button on a deleted row.
 const restoreAction = (service) => ({
@@ -1470,7 +1483,7 @@ const accountsPage = createCrudPage($("view-accounts"), {
   description: "Add people, change their details and assign their role. Deleting an account stops it signing in; its data is kept.",
   addLabel: "New user",
   service: Services.accounts,
-  headerActions: [printAction("accounts")],
+  headerActions: exportActions("accounts"),
   table: {
     columns: [
       { label: "Name", sortKey: "name", render: (a) => `<span class="font-medium">${escapeHtml(fullNameOf(a))}</span>` },
@@ -1633,7 +1646,7 @@ const rolesPage = createCrudPage($("view-roles"), {
   addLabel: "New role",
   service: Services.roles,
   showNew: "last",
-  headerActions: [printAction("roles")],
+  headerActions: exportActions("roles"),
   table: {
     columns: [
       { label: "Role", sortKey: "name", render: (r) => `<span class="font-medium">${escapeHtml(r.name)}</span>` },
