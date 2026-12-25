@@ -1,7 +1,7 @@
 import warnings
 from typing import Iterator
 
-from sqlalchemy import create_engine, event
+from sqlalchemy import create_engine, event, inspect, text
 from sqlalchemy.engine import make_url
 from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
 
@@ -58,3 +58,15 @@ def init_db() -> None:
     import entities  # noqa: F401
 
     Base.metadata.create_all(bind=engine)
+    _add_missing_columns()
+
+
+def _add_missing_columns() -> None:
+    """`create_all` only creates whole tables, so add columns introduced on existing ones."""
+    if any(column["name"] == "bank_id" for column in inspect(engine).get_columns("cards")):
+        return
+    with engine.begin() as connection:
+        connection.execute(text(
+            "ALTER TABLE cards ADD COLUMN bank_id INTEGER REFERENCES banks(id) ON DELETE SET NULL"
+        ))
+        connection.execute(text("CREATE INDEX ix_cards_bank_id ON cards (bank_id)"))

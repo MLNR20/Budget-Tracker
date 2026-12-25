@@ -54,7 +54,10 @@ const Services = {
     options: () => api("/budgets/options"), // every budget in brief, for dropdowns
   },
   cards: resourceService("/cards"),
-  banks: resourceService("/banks"),
+  banks: {
+    ...resourceService("/banks"),
+    options: () => api("/banks?limit=500"), // every bank by name, for dropdowns
+  },
   // Administrators only. `remove` is a soft delete, `restore` undoes it.
   roles: {
     ...resourceService("/roles"),

@@ -10,12 +10,14 @@ ICON_PATTERN = r"^[a-z0-9-]{1,50}$"
 
 class CardCreate(BaseModel):
     budget_id: int
+    bank_id: int | None = None
     name: str = Field(min_length=1, max_length=100)
     amount: Decimal = Field(default=Decimal("0.00"), ge=0, max_digits=12, decimal_places=2)
     icon: str = Field(default="wallet2", pattern=ICON_PATTERN)
 
 
 class CardUpdate(BaseModel):
+    bank_id: int | None = None  # sent as null to unlink the bank
     name: str | None = Field(default=None, min_length=1, max_length=100)
     amount: Decimal | None = Field(default=None, ge=0, max_digits=12, decimal_places=2)
     icon: str | None = Field(default=None, pattern=ICON_PATTERN)
@@ -27,6 +29,7 @@ class CardResponse(BaseModel):
     id: int
     user_id: int
     budget_id: int
+    bank_id: int | None
     name: str
     amount: Decimal
     icon: str
@@ -38,6 +41,7 @@ class CardResponse(BaseModel):
 class CardWithBudget(CardResponse):
     budget_name: str
     budget_amount: Decimal
+    bank_name: str | None
 
 
 class BudgetWithCards(BudgetResponse):

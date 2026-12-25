@@ -26,6 +26,22 @@ const CARD_ICONS = [
   // money and work
   "briefcase", "cash-coin", "cash-stack", "credit-card", "bank", "graph-up-arrow", "tag",
 ];
+// Extra words the icon search matches besides the icon's own name.
+const CARD_ICON_KEYWORDS = {
+  wallet2: "money cash", cart: "groceries shopping", house: "home rent", "car-front": "transport",
+  "lightning-charge": "electricity power", "cup-hot": "coffee drink", "heart-pulse": "health medical",
+  controller: "games fun", airplane: "travel flight", mortarboard: "school education", gift: "present",
+  phone: "mobile load", bag: "shopping", "piggy-bank": "savings", basket: "food groceries",
+  "egg-fried": "food breakfast meal", "cup-straw": "food drink", shop: "store", droplet: "water",
+  building: "condo office", key: "rent", tools: "repair maintenance", wifi: "internet",
+  tv: "television subscription", receipt: "bills", "fuel-pump": "gas transport",
+  "bus-front": "transport commute", "train-front": "transport commute", bicycle: "bike transport",
+  suitcase2: "travel luggage", hospital: "health medical", capsule: "medicine pharmacy",
+  heart: "love health", scissors: "haircut salon", "shield-check": "insurance", film: "movie",
+  palette: "art hobby", balloon: "party", tree: "nature", laptop: "computer", umbrella: "emergency",
+  briefcase: "work job", "cash-coin": "money", "cash-stack": "money", "credit-card": "debt payment",
+  "graph-up-arrow": "investment", tag: "other",
+};
 const DEFAULT_ICON = CARD_ICONS[0];
 const safeIcon = (icon) => (CARD_ICONS.includes(icon) ? icon : DEFAULT_ICON);
 
@@ -341,6 +357,22 @@ $("auth-form").addEventListener("submit", async (e) => {
 /* ------------------------------------------------------------------ */
 
 const sidebar = $("sidebar");
+
+// The top bar's clock: today's date and the time, kept current.
+function showNow() {
+  const now = new Date();
+  $("now").dateTime = now.toISOString();
+  $("now").textContent = now.toLocaleString([], {
+    weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit",
+  });
+}
+showNow();
+setInterval(showNow, 1000);
+
+// A click elsewhere closes the notifications.
+document.addEventListener("click", (e) => {
+  if (!$("notifications").contains(e.target)) $("notifications").open = false;
+});
 
 // Phones: the sidebar is hidden until opened, then floats over the page.
 const isPhone = () => window.matchMedia("(max-width: 767px)").matches;

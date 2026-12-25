@@ -44,11 +44,14 @@ function fillSelect(select, options) {
  *     nullable,                 // send null instead of "" when left empty
  *     hideLabel, optional,      // label only for screen readers / "(optional)" suffix
  *     span,                     // grid classes for this field
+ *     keywords,                 // icons: { icon: "extra words the search also matches" }
  *     validate(value, values),  // return an error message, or nothing
  *   }],
  *   onSubmit(values, form),     // may be async; a thrown error is shown in the form
  *   onCancel(), onChange(values, form),
  * })
+ * A form with an "icons" field is split in two: the inputs on the left, and on the right the
+ * icon choices under a search box.
  */
 function createDynamicForm(host, config) {
   const uid = `form${++componentCount}`;
@@ -70,6 +73,8 @@ function createDynamicForm(host, config) {
   actions.append(submit, cancel);
 
   const fields = new Map(); // name -> { field, wrapper, input, error, hint }
+  const picker = element("div"); // the right-hand side, used by an "icons" field
+  let clearIconSearch = () => {};
 
   for (const field of config.fields) {
     const id = `${uid}-${field.name}`;
@@ -96,7 +101,7 @@ function createDynamicForm(host, config) {
       input.innerHTML = field.options
         .map(
           (icon) => `
-          <label class="cursor-pointer" title="${escapeHtml(icon)}">
+          <label class="cursor-pointer" title="${escapeHtml(icon)}" data-search="${escapeHtml(`${icon} ${field.keywords?.[icon] || ""}`.toLowerCase())}">
             <input type="radio" name="${id}" value="${escapeHtml(icon)}" class="peer sr-only" />
             <span class="flex size-9 items-center justify-center rounded-lg border border-slate-300 text-slate-500 peer-checked:border-blue-500 peer-checked:bg-blue-50 peer-checked:text-blue-600 peer-focus-visible:ring-2 peer-focus-visible:ring-blue-300">
               <i class="bi bi-${escapeHtml(icon)}"></i>
@@ -117,13 +122,51 @@ function createDynamicForm(host, config) {
 
     const error = element("p", { className: "field-error", id: `${id}-error` });
     const hint = element("p", { className: "mt-1 hidden text-sm text-slate-500" });
-    wrapper.append(label, input, hint, error);
-    grid.append(wrapper);
+    if (type === "icons") {
+      input.className = "flex max-h-72 flex-wrap content-start gap-2 overflow-y-auto p-0.5";
+      const search = element("input", { type: "search", className: "input mb-3", placeholder: "Search icons" });
+      search.setAttribute("aria-label", "Search icons");
+      const nothing = element("p", { className: "hidden text-sm text-slate-500", text: "No icons match." });
+      const filter = () => {
+        const term = search.value.trim().toLowerCase();
+        let shown = 0;
+        for (const choice of input.children) {
+          const match = choice.dataset.search.includes(term);
+          choice.classList.toggle("hidden", !match);
+          if (match) shown += 1;
+        }
+        nothing.classList.toggle("hidden", shown > 0);
+      };
+      search.addEventListener("input", (e) => {
+        e.stopPropagation(); // searching doesn't change the form's values
+        filter();
+      });
+      search.addEventListener("keydown", (e) => {
+        if (e.key === "Enter") e.preventDefault(); // Enter must not submit the form
+      });
+      clearIconSearch = () => {
+        search.value = "";
+        filter();
+      };
+      wrapper.append(label, search, input, nothing, hint, error);
+      picker.append(wrapper);
+    } else {
+      wrapper.append(label, input, hint, error);
+      grid.append(wrapper);
+    }
     fields.set(field.name, { field, wrapper, input, error, hint });
   }
 
-  grid.append(formError, actions);
-  form.append(heading, grid);
+  if (picker.childElementCount) {
+    const body = element("div", { className: "grid gap-6 md:grid-cols-2" });
+    body.append(grid, picker);
+    formError.classList.add("mt-4");
+    actions.classList.add("mt-5");
+    form.append(heading, body, formError, actions);
+  } else {
+    grid.append(formError, actions);
+    form.append(heading, grid);
+  }
   host.replaceChildren(form);
 
   function read({ field, input }) {
@@ -208,6 +251,7 @@ function createDynamicForm(host, config) {
         setFieldError(entry, "");
         if (entry.field.type !== "icons") entry.input.disabled = Boolean(entry.field.disabled);
       }
+      clearIconSearch();
       api.setError("");
     },
     setError(message) {
@@ -844,7 +888,7 @@ function createPageHeader(host, { title, description }) {
 
 /*
  * One layout for every list page: a card holding the page header (with the "New …" button),
- * the add/edit form, the data table and its pager.
+ * the data table and its pager. The add/edit form opens in a modal.
  *
  * createCrudPage(host, {
  *   title, description, addLabel,
@@ -869,7 +913,7 @@ function createCrudPage(host, config) {
         <div data-part="header"></div>
         <p data-part="error" class="mb-4 hidden rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700" role="alert"></p>
         <p data-part="info" class="mb-4 hidden rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-700" role="status"></p>
-        <div data-part="form" class="mb-4 hidden rounded-xl border border-slate-200 bg-slate-50 p-4"></div>
+        <dialog data-part="form" class="m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] overflow-y-auto rounded-2xl bg-white p-6 text-slate-800 shadow-xl backdrop:bg-slate-900/40"></dialog>
         <div data-part="table"></div>
       </section>
     </div>`;
@@ -889,8 +933,20 @@ function createCrudPage(host, config) {
     formRequest += 1;
     editingId = null;
     part("form").replaceChildren();
-    part("form").classList.add("hidden");
+    if (part("form").open) part("form").close();
   }
+
+  function openModal(wide) {
+    const dialog = part("form");
+    dialog.classList.toggle("max-w-4xl", wide);
+    dialog.classList.toggle("max-w-2xl", !wide);
+    if (!dialog.open) dialog.showModal();
+  }
+  // Escape closes the modal; drop the form with it. (The event arrives late, so it is ignored
+  // if another form has been opened meanwhile.)
+  part("form").addEventListener("close", () => {
+    if (!part("form").open && part("form").childElementCount) closeForm();
+  });
 
   const needs = (action) => (config.permission ? `${config.permission}:${action}` : undefined);
 
@@ -900,21 +956,21 @@ function createCrudPage(host, config) {
     showError("");
     showInfo("");
     part("form").append(node);
-    part("form").classList.remove("hidden");
-    part("form").scrollIntoView({ behavior: "smooth", block: "nearest" });
+    openModal(false);
   }
 
-  // Show any dynamic form in the page's form area (the add/edit form, or a page-specific one).
+  // Show any dynamic form in the modal (the add/edit form, or a page-specific one).
   function showForm(formConfig) {
-    part("form").classList.remove("hidden");
+    const hasIcons = formConfig.fields.some((f) => f.type === "icons");
     const form = createDynamicForm(part("form"), {
       cancelLabel: "Cancel",
-      layout: "grid gap-4 sm:grid-cols-2 lg:grid-cols-4",
       onCancel: closeForm,
       ...formConfig,
+      // Beside the icons the inputs stack; otherwise they pair up.
+      layout: hasIcons ? "grid content-start gap-4" : "grid gap-4 sm:grid-cols-2",
     });
+    openModal(hasIcons);
     form.focus(formConfig.fields.find((f) => !f.disabled && f.type !== "icons")?.name);
-    part("form").scrollIntoView({ behavior: "smooth", block: "nearest" });
     return form;
   }
 

@@ -355,8 +355,8 @@ const iconField = (value) => ({
   label: "Icon",
   type: "icons",
   options: CARD_ICONS,
+  keywords: CARD_ICON_KEYWORDS,
   value: value && safeIcon(value),
-  span: "col-span-full",
 });
 
 const cardNameField = (value) => ({
@@ -368,6 +368,28 @@ const cardNameField = (value) => ({
   requiredMessage: "Enter a card name.",
   value,
 });
+
+// The bank a card belongs to (optional). Left out when the banks can't be listed, so saving
+// doesn't unlink the card's bank.
+async function bankFields(card = null) {
+  if (!can("banks")) return [];
+  const banks = await Services.banks.options();
+  return [
+    {
+      name: "bank_id",
+      label: "Bank",
+      type: "select",
+      optional: true,
+      nullable: true,
+      options: [{ value: "", label: "No bank" }, ...banks.map((b) => ({ value: b.id, label: b.name }))],
+      value: card?.bank_id ?? "",
+    },
+  ];
+}
+
+// What the card API takes: the bank's id as a number, or null for none.
+const withBankId = (values) =>
+  values.bank_id ? { ...values, bank_id: Number(values.bank_id) } : values;
 
 const confirmCardDelete = () => "Delete this card? Its amount goes back to the budget.";
 
@@ -386,6 +408,7 @@ const cardsPage = createCrudPage($("view-cards"), {
         render: (c) => `<div class="flex items-center gap-3">${iconTile(safeIcon(c.icon))}<span class="font-medium">${escapeHtml(c.name)}</span></div>`,
       },
       { label: "Budget", render: (c) => escapeHtml(c.budget_name) },
+      { label: "Bank", render: (c) => (c.bank_name ? escapeHtml(c.bank_name) : '<span class="text-slate-400">&ndash;</span>') },
       {
         label: "Share of budget",
         render: (c) => {
@@ -410,6 +433,7 @@ const cardsPage = createCrudPage($("view-cards"), {
   form: async (card) => {
     const budgets = await Services.budgets.options();
     if (!budgets.length) throw new Error("Create a budget first, then split it into cards.");
+    const banks = await bankFields(card);
     return {
       title: card ? "Edit card" : "New card",
       submitLabel: card ? "Save changes" : "Create card",
@@ -425,6 +449,7 @@ const cardsPage = createCrudPage($("view-cards"), {
           // The API doesn't move a card between budgets, so the budget is fixed once created.
           disabled: Boolean(card),
         },
+        ...banks,
         cardNameField(card?.name),
         amountField(card?.amount),
       ],
@@ -433,7 +458,7 @@ const cardsPage = createCrudPage($("view-cards"), {
         form.setHint("budget_id", budget ? `${money(leftToSplit(budget, card))} left to split.` : "");
       },
       toPayload: ({ budget_id, ...values }) =>
-        card ? values : { ...values, budget_id: Number(budget_id) },
+        card ? withBankId(values) : { ...withBankId(values), budget_id: Number(budget_id) },
     };
   },
   confirmDelete: confirmCardDelete,
@@ -535,19 +560,20 @@ function budgetCardChips(budget) {
 }
 
 // "Split into a card" from a budget's row: the card form, with the budget already chosen.
-function openSplitForm(budget, page) {
+async function openSplitForm(budget, page) {
   page.closeForm();
   page.showError("");
+  const banks = await bankFields();
   const left = cents(Number(budget.current_amount) - allocatedTo(budget));
   page.showForm({
     title: `Split "${budget.name}" into a card`,
     submitLabel: "Add card",
     submitIcon: "plus-lg",
     layout: "grid gap-4 sm:grid-cols-2",
-    fields: [iconField(), cardNameField(), amountField()],
+    fields: [iconField(), ...banks, cardNameField(), amountField()],
     onChange: (_values, form) => form.setHint("amount", `${money(left)} left to split.`),
     onSubmit: async (values) => {
-      await Services.cards.create({ ...values, budget_id: budget.id });
+      await Services.cards.create({ ...withBankId(values), budget_id: budget.id });
       page.closeForm();
       page.load();
     },
@@ -1732,7 +1758,7 @@ const auditPage = createReadOnlyTable($("view-audit"), {
 
 // Called on logout, so the next person to sign in starts clean.
 function resetPages() {
-  for (const page of [transactionPage, cardsPage, budgetsPage, recurringPage, goalsPage]) {
+  for (const page of [transactionPage, cardsPage, banksPage, budgetsPage, recurringPage, goalsPage]) {
     page.reset();
   }
   dashboardTable.reset();

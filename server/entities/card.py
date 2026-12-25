@@ -1,7 +1,7 @@
 from decimal import Decimal
 
 from sqlalchemy import ForeignKey, Numeric, String
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from entities.base_entity import BaseEntity
 
@@ -17,6 +17,11 @@ class Card(BaseEntity):
     budget_id: Mapped[int] = mapped_column(
         ForeignKey("budgets.id", ondelete="CASCADE"), index=True, nullable=False
     )
+    # Many cards to one bank; optional, and cleared if the bank is deleted.
+    bank_id: Mapped[int | None] = mapped_column(
+        ForeignKey("banks.id", ondelete="SET NULL"), index=True, nullable=True
+    )
+    bank: Mapped["Bank | None"] = relationship(back_populates="cards")
     name: Mapped[str] = mapped_column(String(100), nullable=False)
     # Bootstrap Icons name without the "bi-" prefix, e.g. "cart" or "house".
     icon: Mapped[str] = mapped_column(String(50), default="wallet2", nullable=False)

@@ -208,8 +208,8 @@ def get_budget_service(db: DbSession, budgets: BudgetRepo, cards: CardRepo) -> B
     return BudgetService(budgets, cards, GoalBudgetRepository(db))
 
 
-def get_card_service(cards: CardRepo, budgets: BudgetRepo) -> CardService:
-    return CardService(cards, budgets)
+def get_card_service(db: DbSession, cards: CardRepo, budgets: BudgetRepo) -> CardService:
+    return CardService(cards, budgets, BankRepository(db))
 
 
 BudgetSvc = Annotated[BudgetService, Depends(get_budget_service)]

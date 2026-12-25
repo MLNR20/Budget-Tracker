@@ -71,10 +71,7 @@
     }
 
     /* A page made of one panel is as tall as the screen (less the p-6 above and below it). */
-    main .page > .panel:only-child { min-height: calc(100dvh - 3rem); }
-    @media (max-width: 767px) { /* less the 3rem phone header */
-      main .page > .panel:only-child { min-height: calc(100dvh - 6rem); }
-    }
+    main .page > .panel:only-child { min-height: calc(100dvh - 6rem); } /* and the 3rem top bar */
   </style>
 
   <!-- Icons only (Bootstrap Icons font) -->
@@ -277,12 +274,23 @@
 
       <!-- Right side: the scrolling page content -->
       <div class="flex min-h-0 min-w-0 flex-1 flex-col">
-      <!-- Phones only: the hamburger that opens the sidebar -->
-      <header class="flex h-12 shrink-0 items-center gap-3 border-b border-slate-200 bg-white px-3 md:hidden">
-        <button id="sidebar-open" type="button" class="btn-icon" aria-label="Open menu" aria-controls="sidebar">
+      <!-- Top bar: today's date and time and the bell; on phones also the menu button. -->
+      <header class="flex h-12 shrink-0 items-center gap-3 border-b border-slate-200 bg-white px-3 md:px-6">
+        <button id="sidebar-open" type="button" class="btn-icon md:hidden" aria-label="Open menu" aria-controls="sidebar">
           <i class="bi bi-list text-lg leading-none"></i>
         </button>
-        <span class="flex items-center gap-2 font-semibold text-blue-600"><img src="favicon.svg" alt="" class="size-7" />Budget Tracker</span>
+        <span class="flex items-center gap-2 font-semibold text-blue-600 md:hidden"><img src="favicon.svg" alt="" class="size-7" /><span class="max-sm:hidden">Budget Tracker</span></span>
+        <div class="ml-auto flex items-center gap-3">
+          <time id="now" class="text-sm text-slate-500"></time>
+          <details id="notifications" class="relative">
+            <summary class="btn-icon cursor-pointer list-none [&::-webkit-details-marker]:hidden" aria-label="Notifications" title="Notifications">
+              <i class="bi bi-bell"></i>
+            </summary>
+            <div class="absolute right-0 z-10 mt-2 w-56 rounded-xl border border-slate-200 bg-white p-4 text-sm text-slate-500 shadow-lg">
+              No notifications yet.
+            </div>
+          </details>
+        </div>
       </header>
       <main class="min-h-0 flex-1 overflow-y-auto overscroll-contain">
         <div class="w-full p-6">
