@@ -11,6 +11,7 @@ from schemas.transaction import (
 )
 from schemas.user import (
     ChangePasswordRequest,
+    ConnectGoogleRequest,
     DeactivateAccountRequest,
     FirebaseConfig,
     ForgotPasswordRequest,
@@ -43,6 +44,7 @@ __all__ = [
     "CardUpdate",
     "CardWithBudget",
     "ChangePasswordRequest",
+    "ConnectGoogleRequest",
     "DeactivateAccountRequest",
     "FirebaseConfig",
     "ForgotPasswordRequest",

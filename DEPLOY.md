@@ -59,8 +59,9 @@ Tables are created on first start.
 The button appears once the first four are set. The server checks each sign-in with Google's public
 keys, so it needs no service account. These values are sent to the browser, so they are not secrets.
 
-An email that already has a password account can't use the Google button: emails of password
-accounts aren't verified, so the two are not merged.
+An email that already has a password account can't use the Google button until its owner connects it:
+log in with the password, open **Profile**, and choose **Connect Google**. Emails of password accounts
+aren't verified, so the two are never merged automatically.
 
 ## 3. How deploys happen
 

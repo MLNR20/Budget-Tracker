@@ -403,24 +403,33 @@ async function trackSignUp(method) {
   }
 }
 
+// Opens Google's popup and returns Firebase's proof of who signed in. Call it straight from a click.
+async function googleIdToken() {
+  const { auth, sdk } = firebase;
+  const { user } = await sdk.signInWithPopup(auth, new sdk.GoogleAuthProvider());
+  const idToken = await user.getIdToken();
+  await sdk.signOut(auth);
+  return idToken;
+}
+
+// What to show for a failed Google step: nothing if the popup was simply closed.
+function googleErrorMessage(err) {
+  if (["auth/popup-closed-by-user", "auth/cancelled-popup-request"].includes(err.code)) return "";
+  return err.code ? `Google sign-in failed (${err.code}).` : err.message;
+}
+
 $("google-button").addEventListener("click", async () => {
   const button = $("google-button");
-  const { auth, sdk } = firebase;
   button.disabled = true;
   showAuthError("");
   showAuthInfo("");
   try {
-    const { user } = await sdk.signInWithPopup(auth, new sdk.GoogleAuthProvider());
-    const idToken = await user.getIdToken();
-    await sdk.signOut(auth);
-    const result = await Services.google.signIn(idToken);
+    const result = await Services.google.signIn(await googleIdToken());
     token = result.access_token;
     if (result.created) trackSignUp("google");
     await enterApp();
   } catch (err) {
-    // Closing the popup is a choice, not an error.
-    if (["auth/popup-closed-by-user", "auth/cancelled-popup-request"].includes(err.code)) return;
-    showAuthError(err.code ? `Google sign-in failed (${err.code}).` : err.message);
+    showAuthError(googleErrorMessage(err));
   } finally {
     button.disabled = false;
   }

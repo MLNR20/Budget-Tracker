@@ -57,7 +57,8 @@ class AuthService:
             # with this address first. Linking to it would let them share the account.
             if self.users.get_by_email(identity.email):
                 raise BusinessRuleError(
-                    "An account with this email already exists. Log in with your password."
+                    "An account with this email already exists. Log in with your password, "
+                    "then connect Google from your Profile."
                 )
             before_create()
             user = self.users.add(
@@ -73,6 +74,19 @@ class AuthService:
         elif not user.is_active:
             raise AuthenticationError("This account is no longer active")
         return self._start_session(user), created
+
+    def connect_google(self, user: User, identity: GoogleIdentity, current_password: str) -> User:
+        """Let a signed-in user sign in with Google too.
+
+        The password proves they own the account, and Google proves they own its email.
+        """
+        self.confirm_password(user, current_password)
+        if identity.email != user.email.lower():
+            raise BusinessRuleError("Choose the Google account that has the same email as this one.")
+        owner = self.users.get_by_google_uid(identity.uid)
+        if owner and owner.id != user.id:
+            raise BusinessRuleError("That Google account is already connected to another account.")
+        return self.users.update(user, {"google_uid": identity.uid})
 
     def refresh(self, raw_token: str) -> TokenPair:
         """Exchange a valid refresh token for a new access token AND a new refresh token."""

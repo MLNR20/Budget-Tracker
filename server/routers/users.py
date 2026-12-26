@@ -1,9 +1,11 @@
 from fastapi import APIRouter, HTTPException, status
 
+from config import FIREBASE_CONFIG
 from dependencies import AuthSvc, ClientIp, CurrentUser, PermissionSvc, UserRepo
 from entities.user import User
 from schemas import (
     ChangePasswordRequest,
+    ConnectGoogleRequest,
     DeactivateAccountRequest,
     UserCreate,
     UserResponse,
@@ -11,7 +13,8 @@ from schemas import (
 )
 from schemas.access import Access
 from security import hash_password
-from services.exceptions import BusinessRuleError
+from services.exceptions import BusinessRuleError, NotFoundError
+from services.google_identity import verify_google_id_token
 from services.rate_limiter import REGISTER_BY_IP, limiter
 
 router = APIRouter(prefix="/users", tags=["users"])
@@ -69,6 +72,15 @@ def update_me(data: UserUpdate, current_user: CurrentUser, users: UserRepo, auth
 def change_password(data: ChangePasswordRequest, current_user: CurrentUser, auth: AuthSvc):
     """Needs the current password. Every session is signed out afterwards, this one included."""
     auth.change_password(current_user, data.current_password, data.new_password)
+
+
+@router.post("/me/google", response_model=UserResponse)
+def connect_google(data: ConnectGoogleRequest, current_user: CurrentUser, auth: AuthSvc):
+    """Connect the Google account with this user's email. Needs the current password."""
+    if not FIREBASE_CONFIG:
+        raise NotFoundError("Google sign-in is not set up.")
+    identity = verify_google_id_token(data.id_token, FIREBASE_CONFIG["projectId"])
+    return auth.connect_google(current_user, identity, data.current_password)
 
 
 @router.delete("/me", status_code=status.HTTP_204_NO_CONTENT)

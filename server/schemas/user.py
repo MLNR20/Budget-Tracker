@@ -34,6 +34,7 @@ class UserResponse(BaseModel):
     date_created: datetime
     date_updated: datetime
     is_active: bool
+    google_connected: bool = False
 
 
 class ChangePasswordRequest(BaseModel):
@@ -78,6 +79,10 @@ class Token(BaseModel):
 
 class GoogleSignInRequest(BaseModel):
     id_token: str = Field(min_length=1, max_length=4096)  # from Firebase
+
+
+class ConnectGoogleRequest(GoogleSignInRequest):
+    current_password: str = Field(min_length=1, max_length=128)
 
 
 class GoogleToken(Token):

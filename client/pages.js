@@ -1331,6 +1331,11 @@ async function loadProfile() {
             <p class="mb-4 text-sm text-slate-500">You will be signed out everywhere afterwards.</p>
             <div data-part="password"></div>
           </div>
+          <div data-part="google-section" class="hidden">
+            <h3 class="mb-1 text-lg font-semibold">Google sign-in</h3>
+            <p data-part="google-text" class="mb-4 text-sm text-slate-500"></p>
+            <div data-part="google"></div>
+          </div>
         </div>
       </section>
     </div>`;
@@ -1342,6 +1347,40 @@ async function loadProfile() {
 
   createPageHeader(part("header"), { title: "Profile", description: "Your account details and password." });
   part("summary").innerHTML = profileSummaryHtml(currentUser);
+  // Only offered when the server has Firebase settings.
+  function showGoogle() {
+    if (!firebase) return;
+    part("google-section").classList.remove("hidden");
+    part("google").replaceChildren();
+    if (currentUser.google_connected) {
+      part("google-text").textContent = "Connected. You can sign in with Google or your password.";
+      return;
+    }
+    part("google-text").textContent = `Sign in with the Google account for ${currentUser.email} too.`;
+    createDynamicForm(part("google"), {
+      layout: "grid gap-4",
+      submitLabel: "Connect Google",
+      submitIcon: "google",
+      fields: [
+        { name: "current_password", label: "Current password", type: "password", maxLength: 128, autocomplete: "current-password", required: true, requiredMessage: "Enter your current password." },
+      ],
+      onSubmit: async ({ current_password }) => {
+        let idToken;
+        try {
+          idToken = await googleIdToken();
+        } catch (err) {
+          const message = googleErrorMessage(err);
+          if (message) throw new Error(message);
+          return;
+        }
+        currentUser = await Services.users.connectGoogle({ id_token: idToken, current_password });
+        showGoogle();
+        showInfo("Google connected.");
+      },
+    });
+  }
+  showGoogle();
+
   // The server stores emails lowercased, so a change of capitals alone isn't a change.
   const emailChanged = (email) => email.toLowerCase() !== currentUser.email.toLowerCase();
 
