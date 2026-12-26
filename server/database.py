@@ -63,10 +63,19 @@ def init_db() -> None:
 
 def _add_missing_columns() -> None:
     """`create_all` only creates whole tables, so add columns introduced on existing ones."""
-    if any(column["name"] == "bank_id" for column in inspect(engine).get_columns("cards")):
-        return
-    with engine.begin() as connection:
-        connection.execute(text(
-            "ALTER TABLE cards ADD COLUMN bank_id INTEGER REFERENCES banks(id) ON DELETE SET NULL"
-        ))
-        connection.execute(text("CREATE INDEX ix_cards_bank_id ON cards (bank_id)"))
+    added = (
+        ("cards", "bank_id", (
+            "ALTER TABLE cards ADD COLUMN bank_id INTEGER REFERENCES banks(id) ON DELETE SET NULL",
+            "CREATE INDEX ix_cards_bank_id ON cards (bank_id)",
+        )),
+        ("users", "google_uid", (
+            "ALTER TABLE users ADD COLUMN google_uid VARCHAR(128)",
+            "CREATE UNIQUE INDEX ix_users_google_uid ON users (google_uid)",
+        )),
+    )
+    for table, column, statements in added:
+        if any(existing["name"] == column for existing in inspect(engine).get_columns(table)):
+            continue
+        with engine.begin() as connection:
+            for statement in statements:
+                connection.execute(text(statement))

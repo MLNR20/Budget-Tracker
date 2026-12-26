@@ -85,5 +85,23 @@ ADMIN_EMAILS: list[str] = [
 # the last X-Forwarded-For entry is used.
 CLIENT_IP_HEADER: str = os.environ.get("CLIENT_IP_HEADER", "")
 
+# "Sign in with Google" through Firebase. The web config of the Firebase project; the browser is
+# sent these, so they identify the project rather than protect it. Off unless the first four are set.
+_FIREBASE_ENV = {
+    "apiKey": "FIREBASE_API_KEY",
+    "authDomain": "FIREBASE_AUTH_DOMAIN",
+    "projectId": "FIREBASE_PROJECT_ID",
+    "appId": "FIREBASE_APP_ID",
+    "storageBucket": "FIREBASE_STORAGE_BUCKET",
+    "messagingSenderId": "FIREBASE_MESSAGING_SENDER_ID",
+    "measurementId": "FIREBASE_MEASUREMENT_ID",
+}
+_firebase = {key: os.environ.get(name, "").strip() for key, name in _FIREBASE_ENV.items()}
+FIREBASE_CONFIG: dict[str, str] | None = (
+    {key: value for key, value in _firebase.items() if value}
+    if all(_firebase[key] for key in ("apiKey", "authDomain", "projectId", "appId"))
+    else None
+)
+
 # The refresh token travels in an HttpOnly cookie. Secure (HTTPS only) by default in production.
 COOKIE_SECURE: bool = _bool("COOKIE_SECURE", PRODUCTION)

@@ -76,6 +76,18 @@ class Token(BaseModel):
     expires_in: int  # seconds until the access token expires
 
 
+class GoogleSignInRequest(BaseModel):
+    id_token: str = Field(min_length=1, max_length=4096)  # from Firebase
+
+
+class GoogleToken(Token):
+    created: bool  # whether this sign-in made the account
+
+
+class FirebaseConfig(BaseModel):
+    config: dict[str, str] | None  # None: Google sign-in is not set up
+
+
 class RefreshTokenResponse(BaseModel):
     """A sign-in session. Never includes the token or its hash."""
 

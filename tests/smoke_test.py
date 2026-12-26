@@ -32,7 +32,9 @@ if urllib.parse.urlsplit(DB).hostname not in ("127.0.0.1", "localhost"):
 # Set (even when empty) so nothing is filled in from a developer's server/.env.
 UNSET = {name: "" for name in ("DATABASE_URL", "SECRET_KEY", "FRONTEND_URL", "RENDER_EXTERNAL_URL",
                                "SMTP_HOST", "CORS_ORIGINS", "COOKIE_SECURE",
-                               "CLIENT_IP_HEADER", "PASSWORD_RESET_CODE", "ADMIN_EMAILS")}
+                               "CLIENT_IP_HEADER", "PASSWORD_RESET_CODE", "ADMIN_EMAILS",
+                               "FIREBASE_API_KEY", "FIREBASE_AUTH_DOMAIN", "FIREBASE_PROJECT_ID",
+                               "FIREBASE_APP_ID")}
 CLEAN = {**os.environ, "PYTHONDONTWRITEBYTECODE": "1"}
 for name in UNSET:
     CLEAN.pop(name, None)
@@ -170,6 +172,10 @@ def run_checks():
                  "/analytics?type=expense&group_by=month", "/goals/paged", "/recurring/paged"):
         status, _, body = call("GET", path)
         check(f"GET {path}", status == 200, body)
+    status, _, body = call("GET", "/auth/firebase-config")
+    check("Google sign-in is off without Firebase settings", status == 200 and body == {"config": None}, body)
+    status, _, body = call("POST", "/auth/google", {"id_token": "x"})
+    check("and its endpoint is not there", status == 404, body)
     status, _, body = call("GET", "/reports/expenses/pdf?tz_offset_minutes=480")
     check("expense PDF", status == 200 and body[:4] == b"%PDF", status)
     status, head, body = call("GET", "/reports/expenses/csv?tz_offset_minutes=480")

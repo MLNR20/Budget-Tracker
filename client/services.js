@@ -43,6 +43,10 @@ const Services = {
     summary: () => api("/transactions/summary"),
     clear: () => api("/transactions", { method: "DELETE" }),
   },
+  google: {
+    config: () => api("/auth/firebase-config", { auth: false }), // { config: {...} | null }
+    signIn: (idToken) => api("/auth/google", { method: "POST", auth: false, json: { id_token: idToken } }),
+  },
   reports: {
     // Resolves to the file; format is "pdf" or "csv". query: { report, category, date_from, date_to, tz_offset_minutes }
     expenses: (format, query) => api(`/reports/expenses/${format}${toQueryString(query)}`, { blob: true }),

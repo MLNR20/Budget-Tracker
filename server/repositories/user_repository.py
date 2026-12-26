@@ -9,3 +9,6 @@ class UserRepository(BaseRepository[User]):
 
     def get_by_email(self, email: str) -> User | None:
         return self.first(email=email.lower())
+
+    def get_by_google_uid(self, uid: str) -> User | None:
+        return self.first(google_uid=uid)

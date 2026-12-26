@@ -7,6 +7,7 @@ from fastapi.security import OAuth2PasswordRequestForm
 
 from config import (
     COOKIE_SECURE,
+    FIREBASE_CONFIG,
     PASSWORD_RESET_CODE,
     REFRESH_TOKEN_EXPIRE_DAYS,
     RESET_WITHOUT_EMAIL,
@@ -15,20 +16,31 @@ from database import SessionLocal
 from dependencies import AuthSvc, ClientIp, PasswordResetSvc
 from repositories import PasswordResetTokenRepository, RefreshTokenRepository, UserRepository
 from schemas import (
+    FirebaseConfig,
     ForgotPasswordRequest,
     ForgotPasswordResponse,
+    GoogleSignInRequest,
+    GoogleToken,
     Message,
     ResetOptions,
     ResetPasswordRequest,
     Token,
 )
 from security import decode_access_token
-from services import AuthenticationError, BusinessRuleError, PasswordResetService, TokenPair
+from services import (
+    AuthenticationError,
+    BusinessRuleError,
+    NotFoundError,
+    PasswordResetService,
+    TokenPair,
+)
+from services.google_identity import verify_google_id_token
 from services.rate_limiter import (
     FORGOT_BY_EMAIL,
     FORGOT_BY_IP,
     LOGIN_BY_EMAIL,
     LOGIN_BY_IP,
+    REGISTER_BY_IP,
     RESET_BY_IP,
     limiter,
 )
@@ -74,6 +86,34 @@ def login(
     request.state.audit_user_id = decode_access_token(pair.access_token)
     _set_refresh_cookie(response, pair.refresh_token)
     return _token_body(pair)
+
+
+@router.get("/firebase-config", response_model=FirebaseConfig)
+def firebase_config():
+    """What the browser needs to offer "Sign in with Google", if it is set up."""
+    return FirebaseConfig(config=FIREBASE_CONFIG)
+
+
+@router.post("/google", response_model=GoogleToken)
+def google_sign_in(
+    data: GoogleSignInRequest,
+    response: Response,
+    service: AuthSvc,
+    ip: ClientIp,
+    request: Request,
+):
+    """Sign in (or up) with the ID token Firebase gave the browser after a Google sign-in."""
+    if not FIREBASE_CONFIG:
+        raise NotFoundError("Google sign-in is not set up.")
+    limiter.acquire((LOGIN_BY_IP, ip))  # a failure raises and stays counted
+    identity = verify_google_id_token(data.id_token, FIREBASE_CONFIG["projectId"])
+    pair, created = service.google_sign_in(
+        identity, before_create=lambda: limiter.acquire((REGISTER_BY_IP, ip))
+    )
+    limiter.release(LOGIN_BY_IP, ip)
+    request.state.audit_user_id = decode_access_token(pair.access_token)
+    _set_refresh_cookie(response, pair.refresh_token)
+    return GoogleToken(access_token=pair.access_token, expires_in=pair.expires_in, created=created)
 
 
 @router.post("/refresh", response_model=Token)

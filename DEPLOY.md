@@ -46,6 +46,22 @@ python -c "import secrets; print(secrets.token_urlsafe(24))"
 
 Tables are created on first start.
 
+## Sign in with Google (optional)
+
+1. In the Firebase console, open **Authentication > Sign-in method** and enable **Google**.
+2. Under **Authentication > Settings > Authorized domains**, add the app's Render domain (such as
+   `your-service.onrender.com`).
+3. In the Render service's **Environment** tab, add `FIREBASE_API_KEY`, `FIREBASE_AUTH_DOMAIN`,
+   `FIREBASE_PROJECT_ID` and `FIREBASE_APP_ID` from the Firebase web app's config, and optionally
+   `FIREBASE_STORAGE_BUCKET`, `FIREBASE_MESSAGING_SENDER_ID` and `FIREBASE_MEASUREMENT_ID`.
+   "Add from .env" takes them all at once.
+
+The button appears once the first four are set. The server checks each sign-in with Google's public
+keys, so it needs no service account. These values are sent to the browser, so they are not secrets.
+
+An email that already has a password account can't use the Google button: emails of password
+accounts aren't verified, so the two are not merged.
+
 ## 3. How deploys happen
 
 `.github/workflows/ci-cd.yml` runs on every push and on pull requests to `main`:

@@ -88,11 +88,6 @@
           <h1 class="mt-1 text-xl font-semibold">Budget Tracker</h1>
         </div>
 
-        <div id="auth-tabs" class="mb-5 grid grid-cols-2 rounded-lg bg-slate-100 p-1 text-sm font-medium">
-          <button type="button" id="tab-login" class="rounded-md px-3 py-1.5">Log in</button>
-          <button type="button" id="tab-register" class="rounded-md px-3 py-1.5">Create account</button>
-        </div>
-
         <!-- Shown instead of the tabs on the forgot/reset password screens -->
         <div id="auth-heading" class="mb-5 hidden">
           <h2 id="auth-heading-title" class="text-lg font-semibold"></h2>
@@ -127,6 +122,27 @@
           <p id="auth-info" class="hidden rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-700" role="status"></p>
           <button id="auth-submit" type="submit" class="btn-primary w-full">Log in</button>
         </form>
+
+        <!-- Under the log in and sign up form -->
+        <div id="auth-extras" class="mt-4 space-y-4">
+          <!-- Shown only when the server has Firebase settings -->
+          <div id="google-signin" class="hidden space-y-4">
+            <div class="flex items-center gap-3 text-xs text-slate-400">
+              <span class="h-px flex-1 bg-slate-200"></span>or<span class="h-px flex-1 bg-slate-200"></span>
+            </div>
+            <button type="button" id="google-button" class="btn-secondary w-full">
+              <i class="bi bi-google"></i> <span id="google-label">Sign in with Google</span>
+            </button>
+          </div>
+          <p id="to-register" class="text-center text-sm text-slate-500">
+            Don't have an account?
+            <button type="button" id="tab-register" class="font-medium text-blue-600 hover:underline">Sign up</button>
+          </p>
+          <p id="to-login" class="hidden text-center text-sm text-slate-500">
+            Already have an account?
+            <button type="button" id="tab-login" class="font-medium text-blue-600 hover:underline">Log in</button>
+          </p>
+        </div>
 
         <!-- Forgot password -->
         <form id="forgot-form" novalidate class="hidden space-y-4">

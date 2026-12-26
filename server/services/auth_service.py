@@ -1,4 +1,6 @@
+import secrets
 from datetime import datetime, timedelta, timezone
+from typing import Callable
 
 from entities.base_entity import utc_now
 from entities.user import User
@@ -9,6 +11,7 @@ from security import (
     verify_password,
 )
 from services.exceptions import AuthenticationError, BusinessRuleError
+from services.google_identity import GoogleIdentity
 from services.rate_limiter import PASSWORD_CHECK_BY_USER, limiter
 from services.session_token_factory import SessionTokenFactory, TokenPair
 
@@ -38,10 +41,38 @@ class AuthService:
         valid = verify_password(password, user.hashed_password if user else None)
         if not user or not valid or not user.is_active:
             raise AuthenticationError("Incorrect email or password")
-        self.tokens.delete_expired()
-        pair, row = SessionTokenFactory.create(user)
-        self.tokens.add(row)
-        return pair
+        return self._start_session(user)
+
+    def google_sign_in(
+        self, identity: GoogleIdentity, before_create: Callable[[], None]
+    ) -> tuple[TokenPair, bool]:
+        """Sign in a verified Google user, creating their account the first time.
+
+        Returns the tokens and whether the account is new. `before_create` may raise to stop that.
+        """
+        user = self.users.get_by_google_uid(identity.uid)
+        created = user is None
+        if created:
+            # Emails of password accounts aren't verified, so someone else could have signed up
+            # with this address first. Linking to it would let them share the account.
+            if self.users.get_by_email(identity.email):
+                raise BusinessRuleError(
+                    "An account with this email already exists. Log in with your password."
+                )
+            before_create()
+            user = self.users.add(
+                User(
+                    first_name=identity.first_name,
+                    last_name=identity.last_name,
+                    email=identity.email,
+                    # Nobody knows it. "Forgot password?" sets one if it is ever wanted.
+                    hashed_password=hash_password(secrets.token_urlsafe(32)),
+                    google_uid=identity.uid,
+                )
+            )
+        elif not user.is_active:
+            raise AuthenticationError("This account is no longer active")
+        return self._start_session(user), created
 
     def refresh(self, raw_token: str) -> TokenPair:
         """Exchange a valid refresh token for a new access token AND a new refresh token."""
@@ -108,3 +139,9 @@ class AuthService:
         self.confirm_password(user, current_password)
         self.users.update(user, {"is_active": False})
         self.tokens.revoke_all_for_user(user.id)
+
+    def _start_session(self, user: User) -> TokenPair:
+        self.tokens.delete_expired()
+        pair, row = SessionTokenFactory.create(user)
+        self.tokens.add(row)
+        return pair
