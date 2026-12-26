@@ -87,7 +87,7 @@ def run_checks():
 
     status, _, body = call("GET", "/health")
     check("health", status == 200, body)
-    for path in ("/", "/app.js", "/components.js", "/pages.js", "/services.js"):
+    for path in ("/", "/app.js", "/components.js", "/pages/shared.js", "/pages/start.js", "/services.js"):
         status, head, body = call("GET", path)
         check(f"client file {path}", status == 200 and len(body) > 500, status)
         # Browsers must ask for a newer copy each time, and get an empty 304 when there is none.
@@ -472,6 +472,19 @@ def check_user_management():
     check("its accounts lose access but stay signed in", codes == [403, 200], codes)
     status, body = boss("POST", f"/roles/{role['id']}/restore")
     check("restore a role", status == 204 and vee("GET", "/transactions")[0] == 200, body)
+
+    # One active role per name: a deleted role's name is free again.
+    body_of = {"name": "Temp", "description": "Short lived"}
+    first = boss("POST", "/roles", body_of)[1]
+    boss("DELETE", f"/roles/{first['id']}")
+    status, second = boss("POST", "/roles", {**body_of, "name": "temp"})
+    check("a deleted role's name can be used again", status == 201 and second["id"] != first["id"], second)
+    status, body = boss("POST", "/roles", body_of)
+    check("but not while a role with it is active", status == 422 and "name" in body["errors"], body)
+    status, body = boss("POST", f"/roles/{first['id']}/restore")
+    check("nor by restoring the old one", status == 422, body)
+    boss("DELETE", f"/roles/{second['id']}")
+    check("restore works once the name is free", boss("POST", f"/roles/{first['id']}/restore")[0] == 204)
 
     # Assign another role.
     status, body = boss("PATCH", f"/accounts/{person['id']}", {"role_id": ids["User"]})

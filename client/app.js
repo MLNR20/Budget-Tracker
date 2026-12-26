@@ -788,4 +788,4 @@ async function boot() {
   }
 }
 
-// boot() is called at the end of pages.js, once every page has been set up.
+// boot() is called by pages/start.js, once every page has been set up.

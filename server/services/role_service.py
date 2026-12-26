@@ -1,5 +1,6 @@
 from entities.role import ADMIN_ROLE, USER_ROLE, Role
 from entities.user_role import UserRole
+from entities.validation import ActiveRecordValidator
 from repositories import RoleRepository, UserRoleRepository
 from schemas.access import RoleCreate, RoleOption, RoleResponse, RoleUpdate
 from schemas.pagination import Page, PageParams
@@ -16,6 +17,7 @@ class RoleService:
     def __init__(self, roles: RoleRepository, assignments: UserRoleRepository):
         self.roles = roles
         self.assignments = assignments
+        self.names = ActiveRecordValidator(roles.session, Role)
 
     def ensure_built_in_roles(self) -> None:
         """Create any missing built-in role. A deleted one stays deleted."""
@@ -66,16 +68,11 @@ class RoleService:
             raise NotFoundError("Role not found")
         return role
 
-    def _check_name_is_free(self, name: str, role_id: int | None = None) -> None:
-        # Ignoring case: "admin" beside "Admin" would only confuse.
-        for other in self.roles.list(limit=1000):
-            if other.id != role_id and other.name.lower() == name.lower():
-                deleted = "" if other.is_active else " It was deleted: restore it instead."
-                raise BusinessRuleError(f'There is already a role called "{other.name}".{deleted}', field="name")
-
     def create(self, data: RoleCreate) -> RoleResponse:
-        self._check_name_is_free(data.name)
-        role = self.roles.add(Role(name=data.name, description=data.description))
+        role = self.names.save(
+            data.name,
+            lambda: self.roles.add(Role(name=data.name, description=data.description)),
+        )
         return RoleResponse.model_validate(role)
 
     def update(self, role_id: int, data: RoleUpdate) -> RoleResponse:
@@ -84,8 +81,12 @@ class RoleService:
         if "name" in values and values["name"] != role.name:
             if role.name in _BUILT_IN:
                 raise BusinessRuleError(f"The {role.name} role can't be renamed.", field="name")
-            self._check_name_is_free(values["name"], role.id)
-        return RoleResponse.model_validate(self.roles.update(role, values))
+            role = self.names.save(
+                values["name"], lambda: self.roles.update(role, values), exclude_id=role.id
+            )
+        else:
+            role = self.roles.update(role, values)
+        return RoleResponse.model_validate(role)
 
     def soft_delete(self, role_id: int) -> None:
         """Accounts holding the role keep it, and have no access until given another."""
@@ -99,4 +100,7 @@ class RoleService:
         role = self.roles.get(role_id)
         if role is None or role.is_active:
             raise NotFoundError("Deleted role not found")
-        self.roles.update(role, {"is_active": True})
+        # A new role may have taken the name since this one was deleted.
+        self.names.save(
+            role.name, lambda: self.roles.update(role, {"is_active": True}), exclude_id=role.id
+        )

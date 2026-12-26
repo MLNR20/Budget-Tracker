@@ -124,7 +124,7 @@ function createDynamicForm(host, config) {
     }
     if (field.hideLabel) input.setAttribute("aria-label", field.label);
 
-    const error = element("p", { className: "field-error", id: `${id}-error` });
+    const error = element("p", { className: "field-error hidden", id: `${id}-error` });
     const hint = element("p", { className: "mt-1 hidden text-sm text-slate-500" });
     if (type === "icons") {
       input.className = "flex max-h-72 flex-wrap content-start gap-2 overflow-y-auto p-0.5";

@@ -23,7 +23,7 @@
       .panel { @apply rounded-2xl border border-slate-200 bg-white p-5; }
       .input { @apply w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-200; }
       .label { @apply mb-1 block text-sm font-medium; }
-      .field-error { @apply mt-1 hidden text-sm text-red-600; }
+      .field-error { @apply mt-1 text-sm text-red-600; }
       .btn-primary { @apply rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white transition hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-300; }
       .btn-outline-danger { @apply rounded-lg border border-red-300 px-3 py-1.5 text-sm text-red-600 transition hover:bg-red-50; }
       .btn-secondary { @apply rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-100; }
@@ -316,7 +316,7 @@
           <section id="view-dashboard" class="hidden">
             <h2 class="mb-4 text-2xl font-semibold">Dashboard</h2>
 
-            <!-- Balance, income and expenses: stat cards added by pages.js -->
+            <!-- Balance, income and expenses: stat cards added by pages/dashboard.js -->
             <div id="stat-cards" class="mb-6 grid gap-4 md:grid-cols-3"></div>
 
             <!-- Cards (slices of your budgets) -->
@@ -401,7 +401,7 @@
             </div>
           </section>
 
-          <!-- List pages: each is filled in by the CRUD page template (components.js + pages.js) -->
+          <!-- List pages: each is filled in by the CRUD page template (components.js + pages/) -->
           <section id="view-transactions" class="hidden"></section>
           <section id="view-cards" class="hidden"></section>
           <section id="view-banks" class="hidden"></section>
@@ -429,10 +429,23 @@
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4"></script>
   <!-- DataTables (no jQuery needed): the tables built by components.js -->
   <script src="https://cdn.jsdelivr.net/npm/datatables.net@3.1.6/js/dataTables.min.js"></script>
-  <!-- Order matters: services and components first, pages last (it starts the app) -->
+  <!-- Order matters: services and components first, then pages/ (start.js, last, starts the app) -->
   <script src="services.js"></script>
   <script src="components.js"></script>
   <script src="app.js"></script>
-  <script src="pages.js"></script>
+  <script src="pages/shared.js"></script>
+  <script src="pages/transactions.js"></script>
+  <script src="pages/dashboard.js"></script>
+  <script src="pages/cards.js"></script>
+  <script src="pages/banks.js"></script>
+  <script src="pages/budgets.js"></script>
+  <script src="pages/recurring.js"></script>
+  <script src="pages/goals.js"></script>
+  <script src="pages/profile.js"></script>
+  <script src="pages/users.js"></script>
+  <script src="pages/roles.js"></script>
+  <script src="pages/page-access.js"></script>
+  <script src="pages/audit-logs.js"></script>
+  <script src="pages/start.js"></script>
 </body>
 </html>

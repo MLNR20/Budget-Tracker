@@ -31,7 +31,7 @@ jobs:
           cache-dependency-path: server/requirements.txt
       - run: pip install -r server/requirements.txt
       - name: Check client syntax
-        run: for file in client/*.js; do node --check "$file"; done
+        run: for file in client/*.js client/pages/*.js; do node --check "$file"; done
       - name: End-to-end test (production settings, PostgreSQL)
         run: python tests/smoke_test.py
         env:

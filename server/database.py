@@ -4,6 +4,7 @@ from typing import Iterator
 from sqlalchemy import create_engine, event, inspect, text
 from sqlalchemy.engine import make_url
 from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
+from sqlalchemy.schema import CreateIndex, CreateTable
 
 from config import DATABASE_URL
 
@@ -59,6 +60,7 @@ def init_db() -> None:
 
     Base.metadata.create_all(bind=engine)
     _add_missing_columns()
+    _make_role_names_unique_while_active()
 
 
 def _add_missing_columns() -> None:
@@ -79,3 +81,39 @@ def _add_missing_columns() -> None:
         with engine.begin() as connection:
             for statement in statements:
                 connection.execute(text(statement))
+
+
+def _make_role_names_unique_while_active() -> None:
+    """Older databases made `roles.name` unique across deleted roles too. Swap that constraint
+    for the active-only index, so a deleted role's name can be used again."""
+    from entities.role import Role
+
+    old = [c for c in inspect(engine).get_unique_constraints("roles") if c["column_names"] == ["name"]]
+    if not old:
+        return
+    index = next(i for i in Role.__table__.indexes if i.name == "uq_roles_active_name")
+    if engine.dialect.name != "sqlite":
+        with engine.begin() as connection:
+            connection.execute(text(f'ALTER TABLE roles DROP CONSTRAINT "{old[0]["name"]}"'))
+            index.create(connection, checkfirst=True)
+        return
+
+    # SQLite can't drop a constraint, so the table is rebuilt. Foreign keys are off meanwhile:
+    # dropping the old table would otherwise delete the rows that point at each role.
+    columns = ", ".join(column.name for column in Role.__table__.columns)
+    create = str(CreateTable(Role.__table__).compile(engine)).replace(
+        "CREATE TABLE roles", "CREATE TABLE roles_new", 1
+    )
+    raw = engine.raw_connection()
+    try:
+        cursor = raw.cursor()
+        cursor.execute("PRAGMA foreign_keys=OFF")
+        cursor.executescript(
+            f"BEGIN; {create}; INSERT INTO roles_new ({columns}) SELECT {columns} FROM roles; "
+            "DROP TABLE roles; ALTER TABLE roles_new RENAME TO roles; "
+            f"{CreateIndex(index).compile(engine)}; COMMIT;"
+        )
+        cursor.execute("PRAGMA foreign_keys=ON")
+        cursor.close()
+    finally:
+        raw.close()

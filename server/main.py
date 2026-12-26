@@ -33,6 +33,7 @@ from services import (
     NotFoundError,
     RateLimitError,
 )
+from entities.validation import DuplicateActiveRecordError
 from services.admin_bootstrap import grant_configured_admins
 
 
@@ -94,6 +95,13 @@ async def not_found_handler(_request: Request, exc: NotFoundError):
 @app.exception_handler(BusinessRuleError)
 async def business_rule_handler(_request: Request, exc: BusinessRuleError):
     return _service_error(422, exc)
+
+
+@app.exception_handler(DuplicateActiveRecordError)
+async def duplicate_record_handler(_request: Request, exc: DuplicateActiveRecordError):
+    return JSONResponse(
+        status_code=422, content={"detail": exc.message, "errors": {exc.field: exc.message}}
+    )
 
 
 app.include_router(auth.router)

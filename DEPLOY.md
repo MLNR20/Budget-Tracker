@@ -113,7 +113,8 @@ checks permissions on every request. To add a page to the app, declare it in
 - The per-address limits trust the `CF-Connecting-IP` header (`CLIENT_IP_HEADER`). Cloudflare does
   not formally promise to replace one a visitor sends, so test that on the live site. The per-email
   limits don't depend on it.
-- Schema changes are not migrated: startup creates missing tables but never alters existing ones.
+- There is no migration tool: startup creates missing tables, and `server/database.py` makes the few
+  changes to existing ones by hand.
 
 ## Other hosts
 
