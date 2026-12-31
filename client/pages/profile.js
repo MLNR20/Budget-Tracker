@@ -36,7 +36,6 @@ async function loadProfile() {
   const { body } = createPage(view, { title: "Profile", description: "Your account details and password." });
   body.innerHTML = `
         <div data-part="summary" class="mb-6 flex items-center gap-4 rounded-xl bg-slate-50 p-4"></div>
-        <p data-part="info" class="mb-4 hidden rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-700" role="status"></p>
         <div class="grid gap-8 lg:grid-cols-2">
           <div>
             <h3 class="mb-4 text-lg font-semibold">Account details</h3>
@@ -54,10 +53,6 @@ async function loadProfile() {
           </div>
         </div>`;
   const part = (name) => view.querySelector(`[data-part="${name}"]`);
-  const showInfo = (message) => {
-    part("info").textContent = message;
-    part("info").classList.toggle("hidden", !message);
-  };
 
   part("summary").innerHTML = profileSummaryHtml(currentUser);
   // Only offered when the server has Firebase settings.
@@ -88,7 +83,6 @@ async function loadProfile() {
         }
         currentUser = await Services.users.connectGoogle({ id_token: idToken, current_password });
         showGoogle();
-        showInfo("Google connected.");
       },
     });
   }
@@ -136,7 +130,6 @@ async function loadProfile() {
       form.setHidden("current_password", true);
       $("user-name").textContent = fullName(currentUser);
       part("summary").innerHTML = profileSummaryHtml(currentUser);
-      showInfo("Profile updated.");
     },
   });
 

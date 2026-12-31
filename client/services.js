@@ -23,6 +23,50 @@ function resourceService(path) {
   };
 }
 
+// What to say after a request that changed something. Requests not listed here (sign-in, session
+// renewal, page visits, the recurring catch-up) stay quiet, as do the password screens, which
+// show their own message.
+const RECORD_NAMES = {
+  accounts: "User",
+  banks: "Bank",
+  budgets: "Budget",
+  cards: "Card",
+  goals: "Goal",
+  pages: "Page",
+  recurring: "Recurring transaction",
+  roles: "Role",
+  transactions: "Transaction",
+};
+const RECORDS = Object.keys(RECORD_NAMES).join("|");
+const CHANGE_MESSAGES = [
+  ["POST", new RegExp(`^/(${RECORDS})$`), "added"],
+  ["PATCH", new RegExp(`^/(${RECORDS})/\\d+$`), "updated"],
+  ["DELETE", new RegExp(`^/(${RECORDS})/\\d+$`), "deleted"],
+  ["POST", new RegExp(`^/(${RECORDS})/\\d+/restore$`), "restored"],
+];
+const OTHER_CHANGES = [
+  ["POST", /^\/users$/, "Account created"],
+  ["PATCH", /^\/users\/me$/, "Profile updated"],
+  ["POST", /^\/users\/me\/google$/, "Google connected"],
+  ["DELETE", /^\/transactions$/, "All transactions deleted"],
+  ["PUT", /^\/roles\/\d+\/permissions$/, "Permissions saved"],
+  ["POST", /^\/goals\/\d+\/budgets$/, "Budget assigned to the goal"],
+  ["DELETE", /^\/goals\/\d+\/budgets\/\d+$/, "Budget removed from the goal"],
+  ["POST", /^\/goals\/\d+\/expenses$/, "Planned expense added"],
+  ["PATCH", /^\/goals\/\d+\/expenses\/\d+$/, "Planned expense updated"],
+  ["DELETE", /^\/goals\/\d+\/expenses\/\d+$/, "Planned expense removed"],
+];
+
+// The success message for a request, or null when it shouldn't have one.
+function changeMessage(method, path) {
+  for (const [verb, pattern, done] of CHANGE_MESSAGES) {
+    const match = verb === method && path.match(pattern);
+    if (match) return `${RECORD_NAMES[match[1]]} ${done}`;
+  }
+  const other = OTHER_CHANGES.find(([verb, pattern]) => verb === method && pattern.test(path));
+  return other ? other[2] : null;
+}
+
 const Services = {
   // Forgot / reset password, for someone who is not signed in.
   auth: {

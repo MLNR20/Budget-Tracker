@@ -59,7 +59,6 @@ async function openPermissions(role, page) {
     try {
       await Services.roles.setPermissions(role.id, permissions);
       page.closeForm();
-      page.showInfo(`Saved what ${role.name} can do.`);
     } catch (err) {
       submit.disabled = false;
       if (err.message === "Unauthorized") return;

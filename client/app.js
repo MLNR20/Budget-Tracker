@@ -135,11 +135,20 @@ async function api(path, opts = {}, retried = false) {
     logout("Your session expired. Please log in again.", false);
     throw new Error("Unauthorized");
   }
-  if (res.status === 204) return null;
+  // Every change made through the API is confirmed here, so no page has to remember to.
+  const confirmChange = () => {
+    const message = changeMessage(method, path);
+    if (message) showSuccess(message);
+  };
+  if (res.status === 204) {
+    confirmChange();
+    return null;
+  }
   if (blob && res.ok) return res.blob(); // a file download; errors are still JSON
 
   const data = await res.json().catch(() => null);
   if (!res.ok) throw Object.assign(new Error(errorMessage(data && data.detail)), { fields: errorFields(data) });
+  confirmChange();
   return data;
 }
 
