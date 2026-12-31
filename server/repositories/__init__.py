@@ -1,8 +1,10 @@
 from repositories.audit_log_repository import AuditLogRepository
 from repositories.bank_repository import BankRepository
 from repositories.base import BaseRepository
+from repositories.budget_limit_repository import BudgetLimitRepository
 from repositories.budget_repository import BudgetRepository
 from repositories.card_repository import CardRepository
+from repositories.category_repository import CategoryRepository
 from repositories.goal_budget_repository import GoalBudgetRepository
 from repositories.goal_expense_repository import GoalExpenseRepository
 from repositories.goal_repository import GoalRepository
@@ -21,8 +23,10 @@ __all__ = [
     "AuditLogRepository",
     "BankRepository",
     "BaseRepository",
+    "BudgetLimitRepository",
     "BudgetRepository",
     "CardRepository",
+    "CategoryRepository",
     "GoalBudgetRepository",
     "GoalExpenseRepository",
     "GoalRepository",

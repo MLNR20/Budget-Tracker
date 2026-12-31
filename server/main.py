@@ -20,6 +20,7 @@ from routers import (
     banks,
     budgets,
     cards,
+    categories,
     expenses,
     goals,
     pages,
@@ -111,6 +112,7 @@ app.include_router(users.router)
 app.include_router(budgets.router)
 app.include_router(cards.router)
 app.include_router(banks.router)
+app.include_router(categories.router)
 app.include_router(transactions.router)
 app.include_router(recurring.router)
 app.include_router(goals.router)

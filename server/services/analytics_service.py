@@ -38,7 +38,7 @@ class AnalyticsService:
 
         tz = timezone(timedelta(minutes=tz_offset_minutes))
         rows = [
-            (t, local_date(t.date_created, tz))
+            (t, local_date(t.transaction_date, tz))
             for t in self.transactions.list_for_analytics(user_id, type=type, category=category)
         ]
         rows = [

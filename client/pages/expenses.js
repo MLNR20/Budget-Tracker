@@ -38,7 +38,7 @@ const expenseTable = createDataTable(expensePart("table"), {
     {
       label: "Date",
       sortKey: "date",
-      render: (e) => `<span class="whitespace-nowrap text-slate-500">${utcDate(e.date_created).toLocaleDateString()}</span>`,
+      render: (e) => `<span class="whitespace-nowrap text-slate-500">${utcDate(e.transaction_date).toLocaleDateString()}</span>`,
     },
     {
       label: "User",

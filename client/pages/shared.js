@@ -5,7 +5,6 @@ import { escapeHtml, money, saveFile } from "../core/dom.js";
 
 /* ---------------------------- shared ------------------------------ */
 
-const CATEGORIES = ["Food", "Transport", "Bills", "Shopping", "Entertainment", "Salary", "Other"];
 const TYPE_OPTIONS = [
   { value: "expense", label: "Expense" },
   { value: "income", label: "Income" },
@@ -26,11 +25,13 @@ function isoToDate(iso) {
 export const formatDay = (iso) =>
   isoToDate(iso).toLocaleDateString("en-PH", { year: "numeric", month: "short", day: "numeric" });
 
-export function todayIso() {
-  const d = new Date();
+// A date as "YYYY-MM-DD" in the user's own time zone, as date inputs want it.
+export function toIsoDay(d) {
   const pad = (n) => String(n).padStart(2, "0");
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 }
+
+export const todayIso = () => toIsoDay(new Date());
 
 export const cents = (n) => Math.round(n * 100) / 100;
 
@@ -103,13 +104,13 @@ export const typeField = (value = "expense") => ({
   value,
 });
 
-export const categoryField = (value = CATEGORIES[0]) => ({
-  name: "category",
-  label: "Category",
-  type: "select",
-  options: [...new Set([...CATEGORIES, value])], // keep a custom category when editing
-  value,
-});
+// The user's own categories. A row keeps its category after that one is deleted, so `current`
+// stays selectable; a new row starts on `preferred` if the user still has it.
+export async function categoryField(current, preferred) {
+  const names = (await Services.categories.options()).map((c) => c.name);
+  const value = current ?? (names.includes(preferred) ? preferred : names[0]);
+  return { name: "category", label: "Category", type: "select", options: [...new Set([...names, value])], value };
+}
 
 export const EMAIL_PATTERN = /^\S+@\S+\.\S+$/;
 

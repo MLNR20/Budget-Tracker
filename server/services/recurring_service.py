@@ -6,6 +6,7 @@ from entities.transaction import Transaction, TransactionType
 from repositories import RecurringTransactionRepository
 from schemas.pagination import Page, PageParams
 from schemas.recurring import RecurringCreate, RecurringResponse, RecurringUpdate
+from services.category_service import CategoryService
 from services.clock import local_today
 from services.exceptions import BusinessRuleError, NotFoundError
 from services.pagination import PaginationService
@@ -25,8 +26,9 @@ class RecurringTransactionService:
     (server off, nobody logged in) is simply caught up next time.
     """
 
-    def __init__(self, recurring: RecurringTransactionRepository):
+    def __init__(self, recurring: RecurringTransactionRepository, categories: CategoryService):
         self.recurring = recurring
+        self.categories = categories
 
     def get(self, rule_id: int, user_id: int) -> RecurringTransaction:
         rule = self.recurring.get_for_user(rule_id, user_id)
@@ -51,13 +53,14 @@ class RecurringTransactionService:
     def create(self, user_id: int, data: RecurringCreate) -> RecurringTransaction:
         if data.start_date < local_today() - timedelta(days=MAX_BACKFILL_DAYS):
             raise BusinessRuleError("The start date can't be more than a year in the past.", field="start_date")
+        category = self.categories.resolve(user_id, data.category)
         rule = self.recurring.add(
             RecurringTransaction(
                 user_id=user_id,
                 description=data.description,
                 amount=data.amount,
                 type=data.type,
-                category=data.category,
+                category=category.name,
                 frequency=data.frequency,
                 start_date=data.start_date,
                 end_date=data.end_date,
@@ -78,6 +81,10 @@ class RecurringTransactionService:
         if values.get("end_date") is not None and values["end_date"] < rule.start_date:
             raise BusinessRuleError("The end date can't be before the start date.", field="end_date")
 
+        name = values.pop("category", None)
+        if name is not None and name.lower() != rule.category.lower():
+            values["category"] = self.categories.resolve(user_id, name).name
+
         resuming = values.get("is_active") is True and not rule.is_active
         rule = self.recurring.update(rule, values)
         if resuming:
@@ -96,6 +103,7 @@ class RecurringTransactionService:
         """
         today = local_today()
         created: list[Transaction] = []
+        category_ids = self.categories.ids_by_name(user_id)
 
         for rule in self.recurring.lock_due(user_id, today):
             made = 0
@@ -109,7 +117,8 @@ class RecurringTransactionService:
                         amount=rule.amount,
                         type=rule.type,
                         category=rule.category,
-                        date_created=occurrence_datetime(rule.next_run_date),
+                        category_id=category_ids.get(rule.category.lower()),
+                        transaction_date=occurrence_datetime(rule.next_run_date),
                     )
                 )
                 self._advance(rule)

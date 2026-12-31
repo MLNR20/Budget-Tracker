@@ -103,7 +103,7 @@ const recurringPage = createCrudPage($("view-recurring"), {
       },
     },
   ],
-  form: (rule) => ({
+  form: async (rule) => ({
     title: rule ? "Edit recurring" : "New recurring",
     submitLabel: rule ? "Save changes" : "Add recurring",
     submitIcon: rule ? "check-lg" : "plus-lg",
@@ -111,7 +111,7 @@ const recurringPage = createCrudPage($("view-recurring"), {
       descriptionField(rule?.description, "e.g. Rent"),
       amountField(rule?.amount),
       typeField(rule?.type),
-      categoryField(rule?.category || "Bills"),
+      await categoryField(rule?.category, "Bills"),
       // Frequency and start date are fixed once created.
       {
         name: "frequency",

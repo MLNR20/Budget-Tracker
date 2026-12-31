@@ -63,7 +63,7 @@ class AdminExpenseService:
                 description=row.description,
                 category=row.category,
                 amount=row.amount,
-                date_created=row.date_created,
+                transaction_date=row.transaction_date,
             )
             for row in rows
         ]

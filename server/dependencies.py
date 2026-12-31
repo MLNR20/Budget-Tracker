@@ -13,8 +13,10 @@ from database import get_db
 from entities.user import User
 from repositories.audit_log_repository import AuditLogRepository
 from repositories.bank_repository import BankRepository
+from repositories.budget_limit_repository import BudgetLimitRepository
 from repositories.budget_repository import BudgetRepository
 from repositories.card_repository import CardRepository
+from repositories.category_repository import CategoryRepository
 from repositories.password_reset_token_repository import PasswordResetTokenRepository
 from repositories import GoalBudgetRepository, GoalExpenseRepository, GoalRepository
 from repositories.recurring_transaction_repository import RecurringTransactionRepository
@@ -30,6 +32,8 @@ from repositories.transaction_repository import TransactionRepository
 from repositories.user_repository import UserRepository
 from schemas.pagination import DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE, PageParams, SortDirection
 from security import decode_access_token
+from services.budget_limit_service import BudgetLimitService
+from services.category_service import CategoryService
 from services import (
     AccountService,
     AdminExpenseService,
@@ -165,8 +169,24 @@ def get_transaction_repository(db: DbSession) -> TransactionRepository:
 TransactionRepo = Annotated[TransactionRepository, Depends(get_transaction_repository)]
 
 
-def get_transaction_service(transactions: TransactionRepo) -> TransactionService:
-    return TransactionService(transactions)
+def get_category_service(db: DbSession) -> CategoryService:
+    return CategoryService(CategoryRepository(db))
+
+
+CategorySvc = Annotated[CategoryService, Depends(get_category_service)]
+
+
+def get_budget_limit_service(db: DbSession, categories: CategorySvc) -> BudgetLimitService:
+    return BudgetLimitService(BudgetLimitRepository(db), BudgetRepository(db), categories)
+
+
+BudgetLimitSvc = Annotated[BudgetLimitService, Depends(get_budget_limit_service)]
+
+
+def get_transaction_service(
+    transactions: TransactionRepo, categories: CategorySvc, limits: BudgetLimitSvc
+) -> TransactionService:
+    return TransactionService(transactions, categories, limits)
 
 
 TransactionSvc = Annotated[TransactionService, Depends(get_transaction_service)]
@@ -188,8 +208,8 @@ def get_recurring_repository(db: DbSession) -> RecurringTransactionRepository:
 RecurringRepo = Annotated[RecurringTransactionRepository, Depends(get_recurring_repository)]
 
 
-def get_recurring_service(recurring: RecurringRepo) -> RecurringTransactionService:
-    return RecurringTransactionService(recurring)
+def get_recurring_service(recurring: RecurringRepo, categories: CategorySvc) -> RecurringTransactionService:
+    return RecurringTransactionService(recurring, categories)
 
 
 RecurringSvc = Annotated[RecurringTransactionService, Depends(get_recurring_service)]
@@ -209,8 +229,10 @@ def get_expense_report_service(transactions: TransactionRepo) -> ExpenseReportSe
 ExpenseReportSvc = Annotated[ExpenseReportService, Depends(get_expense_report_service)]
 
 
-def get_budget_service(db: DbSession, budgets: BudgetRepo, cards: CardRepo) -> BudgetService:
-    return BudgetService(budgets, cards, GoalBudgetRepository(db))
+def get_budget_service(
+    db: DbSession, budgets: BudgetRepo, cards: CardRepo, limits: BudgetLimitSvc
+) -> BudgetService:
+    return BudgetService(budgets, cards, GoalBudgetRepository(db), limits)
 
 
 def get_card_service(db: DbSession, cards: CardRepo, budgets: BudgetRepo) -> CardService:

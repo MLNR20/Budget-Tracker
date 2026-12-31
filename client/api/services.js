@@ -32,6 +32,7 @@ const RECORD_NAMES = {
   banks: "Bank",
   budgets: "Budget",
   cards: "Card",
+  categories: "Category",
   goals: "Goal",
   pages: "Page",
   recurring: "Recurring transaction",
@@ -51,6 +52,8 @@ const OTHER_CHANGES = [
   ["POST", /^\/users\/me\/google$/, "Google connected"],
   ["DELETE", /^\/transactions$/, "All transactions deleted"],
   ["PUT", /^\/roles\/\d+\/permissions$/, "Permissions saved"],
+  ["PUT", /^\/budgets\/\d+\/limits\/\d+$/, "Limit saved"],
+  ["DELETE", /^\/budgets\/\d+\/limits\/\d+$/, "Limit removed"],
   ["POST", /^\/goals\/\d+\/budgets$/, "Budget assigned to the goal"],
   ["DELETE", /^\/goals\/\d+\/budgets\/\d+$/, "Budget removed from the goal"],
   ["POST", /^\/goals\/\d+\/expenses$/, "Planned expense added"],
@@ -102,8 +105,15 @@ export const Services = {
   budgets: {
     ...resourceService("/budgets"),
     options: () => api("/budgets/options"), // every budget in brief, for dropdowns
+    // The most to spend on a category out of a budget in a month.
+    setLimit: (id, categoryId, data) => api(`/budgets/${id}/limits/${categoryId}`, { method: "PUT", json: data }),
+    removeLimit: (id, categoryId) => api(`/budgets/${id}/limits/${categoryId}`, { method: "DELETE" }),
   },
   cards: resourceService("/cards"),
+  categories: {
+    ...resourceService("/categories"),
+    options: () => api("/categories/options"), // the user's categories by name, for dropdowns
+  },
   banks: {
     ...resourceService("/banks"),
     options: () => api("/banks", { params: { limit: 500 } }), // every bank by name, for dropdowns

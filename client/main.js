@@ -9,6 +9,7 @@ import "./pages/shared.js";
 import "./pages/transaction-columns.js";
 import "./pages/transactions.js";
 import "./pages/recurring.js";
+import "./pages/categories.js";
 import "./pages/dashboard-charts.js";
 import "./pages/dashboard.js";
 import "./pages/cards.js";

@@ -14,7 +14,7 @@ class ExpenseResponse(BaseModel):
     description: str
     category: str
     amount: Decimal
-    date_created: datetime
+    transaction_date: datetime
 
 
 class Spender(BaseModel):

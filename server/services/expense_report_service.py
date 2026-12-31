@@ -41,7 +41,7 @@ class ExpenseReportService:
         for t in self.transactions.list_for_analytics(
             user.id, type=TransactionType.expense, category=category
         ):
-            spent_on = local_date(t.date_created, tz)
+            spent_on = local_date(t.transaction_date, tz)
             if (date_from and spent_on < date_from) or (date_to and spent_on > date_to):
                 continue
             expenses.append(ExpenseLine(spent_on, t.description, t.category, t.amount))

@@ -9,7 +9,7 @@ import os
 import sys
 import tempfile
 import unittest
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal
 from pathlib import Path
 
@@ -28,19 +28,34 @@ from sqlalchemy import inspect, select, text
 
 import entities  # noqa: F401  (registers every table)
 from database import Base, SessionLocal, alembic_config, engine, init_db
+from entities.budget import Budget
+from entities.category import DEFAULT_CATEGORIES
 from entities.role import ADMIN_ROLE, USER_ROLE, Role
 from entities.transaction import Transaction, TransactionType
 from entities.user import User
 from entities.user_role import UserRole
 from migrations.baseline_schema import metadata as baseline
-from repositories import RoleRepository, TransactionRepository, UserRoleRepository
+from repositories import (
+    BudgetLimitRepository,
+    BudgetRepository,
+    CategoryRepository,
+    RoleRepository,
+    TransactionRepository,
+    UserRoleRepository,
+)
+from schemas.category import CategoryCreate, CategoryUpdate
+from schemas.transaction import TransactionCreate, TransactionUpdate
 from schemas.expense import ExpenseResponse
 from schemas.pagination import PageParams
-from services.exceptions import BusinessRuleError
+from services.budget_limit_service import BudgetLimitService
+from services.category_service import CategoryService
+from services.clock import local_today
+from services.exceptions import BusinessRuleError, NotFoundError
 from services.pagination import PaginationService
 from services.reports.list_factory import ListReportFactory, ListReportType
 from services.reports.listing import ListReportData
 from services.role_service import RoleService
+from services.transaction_service import TransactionService
 
 
 def tearDownModule():
@@ -109,6 +124,28 @@ class MigrationTests(unittest.TestCase):
         with SessionLocal() as session:
             self.assertEqual(session.scalar(select(User.email)), "old@example.com")
 
+    def test_old_transactions_get_a_date_and_a_category(self):
+        command.upgrade(alembic_config(), "0001")
+        stamp = "1, '2026-03-04 05:06:07', '2026-03-04 05:06:07'"
+        with engine.begin() as connection:
+            connection.execute(text(
+                "INSERT INTO users (first_name, last_name, email, hashed_password, is_active, "
+                f"date_created, date_updated) VALUES ('Old', 'Row', 'old@example.com', 'x', {stamp})"
+            ))
+            connection.execute(text(
+                "INSERT INTO transactions (user_id, description, amount, type, category, is_active, "
+                f"date_created, date_updated) VALUES (1, 'Dog food', 5, 'expense', 'Pets', {stamp})"
+            ))
+
+        init_db()
+
+        with SessionLocal() as session:
+            row = session.scalar(select(Transaction))
+            self.assertEqual(row.transaction_date, row.date_created)
+            categories = CategoryService(CategoryRepository(session))
+            self.assertEqual(categories.get(row.category_id, row.user_id).name, "Pets")
+            self.assertEqual(len(categories.options(row.user_id)), len(DEFAULT_CATEGORIES) + 1)
+
     def test_migrations_can_be_undone(self):
         init_db()
         command.downgrade(alembic_config(), "base")
@@ -156,7 +193,7 @@ class PaginationTests(unittest.TestCase):
             Transaction(
                 user_id=user.id, description=f"row {day}", amount=Decimal(day),
                 type=TransactionType.expense, category="Food",
-                date_created=datetime(2026, 1, day, tzinfo=timezone.utc),
+                transaction_date=datetime(2026, 1, day, tzinfo=timezone.utc),
             )
             for day in range(1, 8)
         ])
@@ -182,12 +219,98 @@ class PaginationTests(unittest.TestCase):
             self.page(sort_by="hashed_password")
 
 
+class CategoryAndLimitTests(unittest.TestCase):
+    def setUp(self):
+        empty_database()
+        init_db()
+        self.session = SessionLocal()
+        self.addCleanup(self.session.close)
+        self.user = new_user(self.session, "limits@example.com").id
+        self.categories = CategoryService(CategoryRepository(self.session))
+        self.limits = BudgetLimitService(
+            BudgetLimitRepository(self.session), BudgetRepository(self.session), self.categories
+        )
+        self.transactions = TransactionService(
+            TransactionRepository(self.session), self.categories, self.limits
+        )
+        budget = Budget(user_id=self.user, name="Groceries", current_amount=Decimal("5000"))
+        self.session.add(budget)
+        self.session.commit()
+        self.budget = budget.id
+        self.food = self.categories.resolve(self.user, "food").id
+        self.limits.set(self.budget, self.user, self.food, Decimal("1000"))
+
+    def spend(self, amount, **more):
+        data = {"description": "x", "amount": amount, "type": "expense", "category": "Food",
+                "budget_id": self.budget, **more}
+        return self.transactions.create(self.user, TransactionCreate(**data))
+
+    def left(self):
+        return self.limits.list(self.budget, self.user)[0].remaining
+
+    def test_a_new_user_starts_with_the_usual_categories(self):
+        names = [c.name for c in self.categories.options(self.user)]
+        self.assertEqual(sorted(names), sorted(DEFAULT_CATEGORIES))
+
+    def test_names_are_unique_and_a_rename_follows_the_transactions(self):
+        with self.assertRaises(BusinessRuleError):
+            self.categories.create(self.user, CategoryCreate(name="FOOD"))
+        spent = self.spend("10")
+        self.categories.update(self.food, self.user, CategoryUpdate(name="Meals"))
+        self.session.refresh(spent)
+        self.assertEqual((spent.category, spent.category_id), ("Meals", self.food))
+
+    def test_someone_elses_category_is_not_found(self):
+        other = new_user(self.session, "other@example.com").id
+        with self.assertRaises(NotFoundError):
+            self.categories.get(self.food, other)
+        with self.assertRaises(NotFoundError):
+            self.limits.list(self.budget, other)
+
+    def test_an_expense_over_the_limit_is_refused_and_not_saved(self):
+        self.spend("700")
+        with self.assertRaises(BusinessRuleError) as refused:
+            self.spend("300.01")
+        self.assertIn("₱300.00 is left", refused.exception.message)
+        self.assertEqual(refused.exception.field, "amount")
+        self.spend("300")  # exactly the limit is allowed
+        self.assertEqual(self.left(), Decimal("0.00"))
+
+    def test_only_this_budget_category_and_month_count(self):
+        self.spend("1000")
+        self.spend("500", category="Bills")
+        self.spend("500", budget_id=None)
+        self.spend("500", transaction_date=local_today().replace(day=1) - timedelta(days=1))
+        self.assertEqual(self.left(), Decimal("0.00"))
+
+    def test_an_edit_is_checked_only_when_it_adds_spending(self):
+        spent = self.spend("800")
+        self.limits.set(self.budget, self.user, self.food, Decimal("500"))
+        self.transactions.update(spent.id, self.user, TransactionUpdate(description="renamed"))
+        self.transactions.update(spent.id, self.user, TransactionUpdate(amount="700"))
+        with self.assertRaises(BusinessRuleError):
+            self.transactions.update(spent.id, self.user, TransactionUpdate(amount="701"))
+        self.transactions.update(spent.id, self.user, TransactionUpdate(budget_id=None, amount="900"))
+        self.assertEqual(self.left(), Decimal("500.00"))
+
+    def test_income_cannot_be_taken_from_a_budget(self):
+        with self.assertRaises(BusinessRuleError):
+            self.spend("5", type="income")
+
+    def test_the_date_can_be_in_the_past_but_not_the_future(self):
+        day = local_today() - timedelta(days=40)
+        spent = self.spend("5", transaction_date=day, budget_id=None)
+        self.assertEqual(spent.transaction_date.date(), day)
+        with self.assertRaises(BusinessRuleError):
+            self.spend("5", transaction_date=local_today() + timedelta(days=3))
+
+
 class ExpenseReportTests(unittest.TestCase):
     def test_one_row_per_expense_with_the_readers_date(self):
         expense = ExpenseResponse(
             id=1, user_id=1, user_name="Unit Test", user_email="unit@example.com",
             description="Lunch", category="Food", amount=Decimal("12.50"),
-            date_created=datetime(2026, 1, 1, 23, 0, tzinfo=timezone.utc),
+            transaction_date=datetime(2026, 1, 1, 23, 0, tzinfo=timezone.utc),
         )
         data = ListReportData("Admin", date(2026, 1, 2), timezone.utc, [expense], total=1)
 

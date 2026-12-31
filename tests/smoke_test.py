@@ -6,6 +6,7 @@ machine:
     SMOKE_DATABASE_URL=postgresql://postgres:PASSWORD@127.0.0.1:5432/smoke python tests/smoke_test.py
 """
 import json
+from datetime import date
 import os
 import re
 import secrets
@@ -155,6 +156,8 @@ def run_checks():
     check("delete bank", status == 204, body)
     status, _, body = call("GET", f"/banks/{bank['id']}")
     check("deleted bank is gone", status == 404, body)
+    status, _, body = call("POST", "/categories", {"name": "Home"})
+    check("create a category", status == 201, body)
     status, _, body = call("GET", f"/cards/{linked['id']}")
     check("its card stays, without a bank", status == 200 and body["bank_id"] is None, body)
     post("transaction", "/transactions",
@@ -370,13 +373,71 @@ def check_user_management():
     mine = as_user(newcomer, "GET", "/users/me/access")[1]
     check("User role opens the ordinary pages",
           mine["role"] == "User" and set(mine["permissions"]) ==
-          {"dashboard", "analytics", "transactions", "recurring", "budgets", "cards", "banks", "goals",
-           "profile"}, mine)
+          {"dashboard", "analytics", "transactions", "recurring", "categories", "budgets", "cards",
+           "banks", "goals", "profile"}, mine)
     codes = [as_user(newcomer, "GET", p)[0] for p in
              ("/accounts/paged", "/roles/paged", "/roles/options", "/pages/paged",
               "/audit-logs/paged", "/expenses/paged", "/expenses/summary", "/expenses/csv",
               "/expenses/pdf")]
     check("User role can't open admin pages", codes == [403] * 9, codes)
+
+    # Categories belong to their owner, and a budget can limit what is spent on one.
+    def mine_(method, path, body=None):
+        return as_user(newcomer, method, path, body)
+
+    status, options = mine_("GET", "/categories/options")
+    names = {c["name"]: c["id"] for c in options}
+    check("a new user has the usual categories", status == 200 and "Food" in names and len(names) == 7, options)
+    status, pets = mine_("POST", "/categories", {"name": " Pets "})
+    check("create my category", status == 201 and pets["name"] == "Pets", pets)
+    codes = [mine_("POST", "/categories", {"name": name})[0] for name in ("pets", "   ", "x" * 51)]
+    check("a category name must be new, filled in and short", codes == [422] * 3, codes)
+    codes = [boss("PATCH", f"/categories/{pets['id']}", {"name": "Mine"})[0],
+             boss("DELETE", f"/categories/{pets['id']}")[0]]
+    check("someone else's category is not found", codes == [404, 404], codes)
+
+    status, budget = mine_("POST", "/budgets", {"name": "Home", "current_amount": "5000"})
+    status, body = mine_("PUT", f"/budgets/{budget['id']}/limits/{pets['id']}", {"amount": "100"})
+    check("set a category limit", status == 204, body)
+    codes = [boss("GET", f"/budgets/{budget['id']}/limits")[0],
+             boss("PUT", f"/budgets/{budget['id']}/limits/{pets['id']}", {"amount": "1"})[0],
+             mine_("PUT", f"/budgets/{budget['id']}/limits/{pets['id']}", {"amount": "0"})[0]]
+    check("limits are the owner's, and above zero", codes == [404, 404, 422], codes)
+
+    spend = {"description": "Kibble", "amount": "80", "type": "expense", "category": "pets",
+             "budget_id": budget["id"], "transaction_date": date.today().isoformat()}
+    status, kibble = mine_("POST", "/transactions", spend)
+    check("an expense within the limit", status == 201 and kibble["budget_name"] == "Home"
+          and kibble["category"] == "Pets", kibble)
+    status, body = mine_("POST", "/transactions", {**spend, "amount": "20.01"})
+    check("an expense over the limit shows the error on the amount",
+          status == 422 and "limit" in body["errors"]["amount"], body)
+    status, body = mine_("PATCH", f"/transactions/{kibble['id']}", {"amount": "101"})
+    check("an edit over the limit is refused", status == 422, body)
+    status, body = mine_("GET", f"/budgets/{budget['id']}/limits")
+    check("the budget shows what's left", status == 200 and body[0]["spent"] == "80.00"
+          and body[0]["remaining"] == "20.00", body)
+    status, body = mine_("GET", "/budgets/paged")
+    check("the budgets list carries the limits", status == 200 and body["items"][0]["limits"], body)
+
+    status, old = mine_("POST", "/transactions", {**spend, "budget_id": None,
+                                                 "transaction_date": "2020-02-03"})
+    check("a past transaction date is kept", status == 201 and old["transaction_date"].startswith("2020-02-03"), old)
+    codes = [mine_("POST", "/transactions", {**spend, **change})[0] for change in
+             ({"transaction_date": "2999-01-01"}, {"category": "Nope"}, {"type": "income"})]
+    check("no future date, unknown category or income from a budget", codes == [422] * 3, codes)
+    status, body = boss("POST", "/transactions", {**spend, "category": "Food"})
+    check("someone else's budget is not found", status == 404, body)
+
+    mine_("PATCH", f"/categories/{pets['id']}", {"name": "Animals"})
+    status, body = mine_("GET", "/transactions/paged?search=Kibble")
+    check("renaming a category renames it on transactions",
+          {r["category"] for r in body["items"]} == {"Animals"}, body)
+    status, body = mine_("DELETE", f"/categories/{pets['id']}")
+    status2, listed = mine_("GET", "/transactions/paged?search=Kibble")
+    check("deleting a category keeps the history", status == 204 and listed["total"] == 2, listed)
+    mine_("DELETE", "/transactions")
+    mine_("DELETE", f"/budgets/{budget['id']}")
 
     # The admin sees every user's expenses, and only expenses.
     for who, amount, kind in ((newcomer, "120.50", "expense"), (newcomer, "900.00", "income"),
@@ -590,7 +651,7 @@ def check_user_management():
                "expenses": "date description category amount user",
                "transactions": "date description category type amount",
                "cards": "name budget bank share amount balance", "budgets": "name amount date",
-               "banks": "name date", "recurring": "description frequency next_run_date amount",
+               "banks": "name date", "recurring": "description frequency next_run_date amount", "categories": "name date",
                "goals": "name target_amount target_date"}
     broken = []
     for path, names in columns.items():

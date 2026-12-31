@@ -1,6 +1,6 @@
 from fastapi import APIRouter, Query, status
 
-from dependencies import BudgetSvc, CurrentUser, Paging, allow
+from dependencies import BudgetLimitSvc, BudgetSvc, CurrentUser, Paging, allow
 from schemas import (
     BudgetCreate,
     BudgetOption,
@@ -9,6 +9,7 @@ from schemas import (
     BudgetWithCards,
     Page,
 )
+from schemas.budget_limit import BudgetLimitResponse, BudgetLimitSet
 
 router = APIRouter(prefix="/budgets", tags=["budgets"])
 
@@ -42,7 +43,7 @@ def page_budgets(current_user: CurrentUser, service: BudgetSvc, paging: Paging):
 
 @router.get(
     "/options", response_model=list[BudgetOption],
-    dependencies=[allow("budgets:view", "cards:view", "goals:view")],
+    dependencies=[allow("budgets:view", "cards:view", "goals:view", "transactions:view")],
 )
 def budget_options(current_user: CurrentUser, service: BudgetSvc):
     """All budgets in brief, for dropdowns."""
@@ -68,3 +69,39 @@ def update_budget(
 def delete_budget(budget_id: int, current_user: CurrentUser, service: BudgetSvc):
     """Hard delete. The budget's cards are deleted with it."""
     service.delete(budget_id, current_user.id)
+
+
+# ---- monthly limits per category ----
+
+
+@router.get(
+    "/{budget_id}/limits", response_model=list[BudgetLimitResponse],
+    dependencies=[allow("budgets:view")],
+)
+def list_limits(budget_id: int, current_user: CurrentUser, service: BudgetLimitSvc):
+    """Each limit with what this month has used of it."""
+    return service.list(budget_id, current_user.id)
+
+
+@router.put(
+    "/{budget_id}/limits/{category_id}", status_code=status.HTTP_204_NO_CONTENT,
+    dependencies=[allow("budgets:edit")],
+)
+def set_limit(
+    budget_id: int,
+    category_id: int,
+    data: BudgetLimitSet,
+    current_user: CurrentUser,
+    service: BudgetLimitSvc,
+):
+    service.set(budget_id, current_user.id, category_id, data.amount)
+
+
+@router.delete(
+    "/{budget_id}/limits/{category_id}", status_code=status.HTTP_204_NO_CONTENT,
+    dependencies=[allow("budgets:edit")],
+)
+def remove_limit(
+    budget_id: int, category_id: int, current_user: CurrentUser, service: BudgetLimitSvc
+):
+    service.remove(budget_id, current_user.id, category_id)

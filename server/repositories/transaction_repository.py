@@ -12,7 +12,7 @@ from repositories.base import BaseRepository
 class TransactionRepository(BaseRepository[Transaction]):
     model = Transaction
     sortable = {
-        "date": Transaction.date_created,
+        "date": Transaction.transaction_date,
         "description": Transaction.description,
         "category": Transaction.category,
         "type": Transaction.type,
@@ -22,7 +22,7 @@ class TransactionRepository(BaseRepository[Transaction]):
         .scalar_subquery(),
     }
     searchable = (Transaction.description, Transaction.category)
-    default_order = (Transaction.date_created.desc(), Transaction.id.desc())  # newest first
+    default_order = (Transaction.transaction_date.desc(), Transaction.id.desc())  # newest first
 
     def get_for_user(self, transaction_id: int, user_id: int) -> Transaction | None:
         return self.first(id=transaction_id, user_id=user_id)
@@ -34,7 +34,7 @@ class TransactionRepository(BaseRepository[Transaction]):
         return self.list(
             skip=skip,
             limit=limit,
-            order_by=(Transaction.date_created.desc(), Transaction.id.desc()),
+            order_by=(Transaction.transaction_date.desc(), Transaction.id.desc()),
             user_id=user_id,
         )
 
@@ -54,7 +54,7 @@ class TransactionRepository(BaseRepository[Transaction]):
             stmt = stmt.where(Transaction.type == type)
         if category is not None:
             stmt = stmt.where(Transaction.category == category)
-        stmt = stmt.order_by(Transaction.date_created.asc(), Transaction.id.asc())
+        stmt = stmt.order_by(Transaction.transaction_date.asc(), Transaction.id.asc())
         return self.session.scalars(stmt).all()
 
     def categories_for_user(self, user_id: int) -> list[str]:
@@ -87,7 +87,7 @@ class TransactionRepository(BaseRepository[Transaction]):
             Transaction.type == TransactionType.expense
         )
         if since is not None:
-            stmt = stmt.where(Transaction.date_created >= since)
+            stmt = stmt.where(Transaction.transaction_date >= since)
         total, count = self.session.execute(stmt).one()
         return Decimal(total), count
 

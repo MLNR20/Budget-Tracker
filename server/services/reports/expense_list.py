@@ -1,4 +1,5 @@
 from schemas.expense import ExpenseResponse
+from services.clock import local_date
 from services.reports.document import Cell, Column
 from services.reports.listing import ListReport
 
@@ -18,7 +19,7 @@ class ExpenseListReport(ListReport):
 
     def row(self, item: ExpenseResponse) -> list[Cell]:
         return [
-            self.created(item),
+            local_date(item.transaction_date, self.data.tz),
             item.user_name,
             item.user_email,
             item.description,

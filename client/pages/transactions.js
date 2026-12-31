@@ -9,8 +9,10 @@ import {
   categoryField,
   descriptionField,
   searchControl,
+  toIsoDay,
   todayIso,
   typeField,
+  utcDate,
 } from "./shared.js";
 import {
   categoryFilter,
@@ -79,6 +81,51 @@ function openExpenseExport(page) {
   });
 }
 
+const dayOf = (iso) => toIsoDay(utcDate(iso));
+
+async function transactionForm(row) {
+  const [category, budgets] = await Promise.all([
+    categoryField(row?.category, "Food"),
+    Services.budgets.options(),
+  ]);
+  const day = row ? dayOf(row.transaction_date) : todayIso();
+  return {
+    title: row ? "Edit Transaction" : "Add Transaction",
+    submitLabel: row ? "Save changes" : "Add",
+    submitIcon: row ? "check-lg" : "plus-lg",
+    fields: [
+      descriptionField(row?.description, "e.g. Groceries"),
+      amountField(row?.amount),
+      typeField(row?.type),
+      category,
+      {
+        name: "transaction_date",
+        label: "Date",
+        type: "date",
+        max: todayIso(),
+        required: true,
+        requiredMessage: "Pick a date.",
+        value: day,
+      },
+      {
+        name: "budget_id",
+        label: "Take from budget",
+        type: "select",
+        options: [{ value: "", label: "No budget" }, ...budgets.map((b) => ({ value: String(b.id), label: b.name }))],
+        value: String(row?.budget_id ?? ""),
+      },
+    ],
+    // Only spending comes out of a budget.
+    onChange: (values, form) => form.setHidden("budget_id", values.type === "income"),
+    toPayload: ({ transaction_date, budget_id, ...values }) => ({
+      ...values,
+      budget_id: values.type === "expense" && budget_id ? Number(budget_id) : null,
+      // An untouched date is left to the server: "now" for a new row, unchanged for an old one.
+      transaction_date: transaction_date === day ? undefined : transaction_date,
+    }),
+  };
+}
+
 // The Transactions view.
 export const transactionPage = createCrudPage($("view-transactions"), {
   title: "Transactions",
@@ -96,17 +143,7 @@ export const transactionPage = createCrudPage($("view-transactions"), {
     controls: [searchControl("Search transactions"), TYPE_FILTER, categoryFilter],
     emptyText: "No transactions yet.",
   },
-  form: (row) => ({
-    title: row ? "Edit Transaction" : "Add Transaction",
-    submitLabel: row ? "Save changes" : "Add",
-    submitIcon: row ? "check-lg" : "plus-lg",
-    fields: [
-      descriptionField(row?.description, "e.g. Groceries"),
-      amountField(row?.amount),
-      typeField(row?.type),
-      categoryField(row?.category),
-    ],
-  }),
+  form: transactionForm,
   confirmDelete: confirmTransactionDelete,
   onChanged: () => refreshDashboardNumbers(),
 });

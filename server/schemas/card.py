@@ -1,3 +1,4 @@
+from schemas.budget_limit import BudgetLimitResponse
 from datetime import datetime
 from decimal import Decimal
 
@@ -49,3 +50,4 @@ class CardWithBudget(CardResponse):
 
 class BudgetWithCards(BudgetResponse):
     cards: list[CardResponse]
+    limits: list[BudgetLimitResponse] = []
