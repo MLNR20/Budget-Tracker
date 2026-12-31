@@ -37,6 +37,7 @@
 
       /* DataTables: only its script is loaded, so the look is defined here. */
       .panel:has(.dt-container) { @apply p-6; }
+      .page-layout > .panel:has(.dt-container) { @apply p-8; } /* a list page's table card */
       .dt-container { @apply text-sm; }
       .dt-layout-row:not(.dt-layout-table) { @apply flex flex-wrap items-center justify-between gap-3; }
       .dt-layout-row:first-child:not(.dt-layout-table) { @apply mb-4; }
