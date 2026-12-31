@@ -26,16 +26,21 @@ async function downloadList(list, format, { search, sort_by, sort_dir }) {
   saveFile(file, `${list}-${todayIso()}.${format}`);
 }
 
-const exportActions = (list) =>
-  [
-    { format: "pdf", label: "Print PDF", icon: "printer", className: "btn-pdf" },
-    { format: "csv", label: "Export CSV", icon: "filetype-csv", className: "btn-csv" },
-  ].map(({ format, label, icon, className }) => ({
-    label,
-    icon,
-    className,
-    onClick: (page) => downloadList(list, format, page.table.lastQuery()),
-  }));
+// One "Export" dropdown holding both file types.
+const exportActions = (list) => [
+  {
+    label: "Export",
+    icon: "download",
+    items: [
+      { format: "pdf", label: "Print PDF", icon: "printer" },
+      { format: "csv", label: "Export CSV", icon: "filetype-csv" },
+    ].map(({ format, label, icon }) => ({
+      label,
+      icon,
+      onClick: (page) => downloadList(list, format, page.table.lastQuery()),
+    })),
+  },
+];
 
 // The extra row button on a deleted row.
 const restoreAction = (service) => ({

@@ -1111,7 +1111,7 @@ function createReadOnlyTable(host, { title, description, softDelete, onPrint, ..
     const button = header.addButton({
       label: "Print PDF",
       icon: "printer",
-      className: "btn-pdf",
+      className: "btn-export",
       onClick: async () => {
         button.disabled = true; // one file per click
         showError("");
@@ -1197,8 +1197,39 @@ function createPageHeader(host, { title, description }) {
       actions.append(button);
       return button;
     },
+    // One button that opens a list of actions: items are { label, icon, onClick }.
+    addMenu({ label, icon, items }) {
+      const menu = element("details", { className: "menu relative" });
+      const toggle = element("summary", { className: "btn-export" });
+      toggle.innerHTML = `<i class="bi bi-${escapeHtml(icon)} mr-1"></i>${escapeHtml(label)}<i class="bi bi-chevron-down ml-2 text-xs"></i>`;
+      const list = element("div", { className: "menu-list" });
+      for (const item of items) {
+        const button = element("button", { type: "button", className: "menu-item" });
+        button.innerHTML = `<i class="bi bi-${escapeHtml(item.icon)}"></i>${escapeHtml(item.label)}`;
+        button.addEventListener("click", () => {
+          menu.open = false;
+          item.onClick();
+        });
+        list.append(button);
+      }
+      menu.addEventListener("keydown", (e) => {
+        if (e.key !== "Escape" || !menu.open) return;
+        menu.open = false;
+        toggle.focus();
+      });
+      menu.append(toggle, list);
+      actions.append(menu);
+      return menu;
+    },
   };
 }
+
+// A click anywhere else closes an open menu.
+document.addEventListener("click", (e) => {
+  for (const menu of document.querySelectorAll("details.menu[open]")) {
+    if (!menu.contains(e.target)) menu.open = false;
+  }
+});
 
 /* ------------------------------------------------------------------ */
 /* Breadcrumbs: Home / sidebar group / page, read from the sidebar     */
@@ -1440,8 +1471,12 @@ function createCrudPage(host, config) {
     ],
   });
 
+  // An action with `items` is a dropdown of them.
+  const onThisPage = (action) => ({ ...action, onClick: () => run(() => action.onClick(page)) });
   for (const action of config.headerActions || []) {
-    const button = header.addButton({ ...action, onClick: () => run(() => action.onClick(page)) });
+    const button = action.items
+      ? header.addMenu({ ...action, items: action.items.map(onThisPage) })
+      : header.addButton(onThisPage(action));
     if (action.needs) button.dataset.needs = action.needs;
   }
   const addButton = header.addButton({ label: config.addLabel, icon: "plus-lg", onClick: () => openForm() });
