@@ -850,7 +850,7 @@ function createReadOnlyTable(host, { title, description, softDelete, onPrint, ..
     const button = header.addButton({
       label: "Print PDF",
       icon: "printer",
-      className: "btn-secondary",
+      className: "btn-pdf",
       onClick: async () => {
         button.disabled = true; // one file per click
         showError("");

@@ -28,12 +28,12 @@ async function downloadList(list, format, { search, sort_by, sort_dir }) {
 
 const exportActions = (list) =>
   [
-    { format: "pdf", label: "Print PDF", icon: "printer" },
-    { format: "csv", label: "Export CSV", icon: "filetype-csv" },
-  ].map(({ format, label, icon }) => ({
+    { format: "pdf", label: "Print PDF", icon: "printer", className: "btn-pdf" },
+    { format: "csv", label: "Export CSV", icon: "filetype-csv", className: "btn-csv" },
+  ].map(({ format, label, icon, className }) => ({
     label,
     icon,
-    className: "btn-secondary",
+    className,
     onClick: (page) => downloadList(list, format, page.table.lastQuery()),
   }));
 
