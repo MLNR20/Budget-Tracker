@@ -71,6 +71,7 @@
       .menu-item { @apply flex w-full cursor-pointer items-center gap-2 px-4 py-2 text-left text-sm text-slate-700 hover:bg-slate-100; }
       .btn-secondary { @apply rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-100; }
       .btn-icon { @apply rounded-lg border border-slate-300 px-2 py-1 text-slate-500 transition hover:bg-slate-100; }
+      .btn-bare { @apply cursor-pointer rounded-lg px-2 py-1 text-slate-500 transition hover:bg-slate-100; } /* top bar */
 
       /* Sidebar group headings (12px); hidden when the sidebar is collapsed. */
       .nav-label { @apply px-3 pt-3 pb-1 text-xs font-medium text-slate-400 group-data-[collapsed=true]:hidden; }
@@ -353,8 +354,8 @@
       <!-- Right side: the scrolling page content -->
       <div class="flex min-h-0 min-w-0 flex-1 flex-col">
       <!-- Top bar: the sidebar toggle (a menu button on phones), today's date and time, and the bell. -->
-      <!-- Three parts: the sidebar button, the search (centred), and the time and buttons. -->
-      <header class="grid h-14 shrink-0 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 border-b border-slate-200 bg-white px-3 md:grid-cols-[1fr_minmax(0,28rem)_1fr] md:px-6">
+      <!-- Three parts: the sidebar button with the date, the search (centred), and the buttons. -->
+      <header class="grid h-14 shrink-0 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 border-b border-slate-200 bg-white px-3 md:grid-cols-[1fr_minmax(0,min(28rem,40%))_1fr] md:px-6">
         <div class="flex items-center gap-3">
           <button id="sidebar-toggle" type="button" class="btn-icon max-md:hidden" aria-label="Toggle sidebar" aria-controls="sidebar" aria-expanded="true">
             <i class="bi bi-layout-sidebar"></i>
@@ -363,6 +364,7 @@
             <i class="bi bi-list text-lg leading-none"></i>
           </button>
           <span class="flex items-center gap-2 font-semibold text-blue-600 md:hidden"><img src="favicon.svg" alt="" class="size-7" /><span class="max-sm:hidden">Budget Tracker</span></span>
+          <time id="now" class="whitespace-nowrap text-sm text-slate-500 max-lg:hidden"></time>
         </div>
         <div id="navbar-search" class="relative min-w-0">
           <i class="bi bi-search pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm text-slate-400" aria-hidden="true"></i>
@@ -370,11 +372,10 @@
           <ul id="navbar-results" role="listbox" aria-label="Search results" class="absolute left-0 top-full z-30 mt-1 hidden max-h-80 w-full min-w-64 overflow-y-auto rounded-md border border-slate-200 bg-white py-1 text-sm shadow-lg"></ul>
         </div>
         <div class="flex items-center justify-end gap-2">
-          <time id="now" class="mr-1 whitespace-nowrap text-sm text-slate-500 max-lg:hidden"></time>
-          <button id="theme-toggle" type="button" class="cursor-pointer rounded-lg px-2 py-1 text-slate-500 transition hover:bg-slate-100"></button>
-          <button id="fullscreen-toggle" type="button" class="btn-icon max-sm:hidden"></button>
+          <button id="theme-toggle" type="button" class="btn-bare"></button>
+          <button id="fullscreen-toggle" type="button" class="btn-bare max-sm:hidden"></button>
           <details id="notifications" class="relative">
-            <summary class="btn-icon cursor-pointer list-none [&::-webkit-details-marker]:hidden" aria-label="Notifications" title="Notifications">
+            <summary class="btn-bare list-none [&::-webkit-details-marker]:hidden" aria-label="Notifications" title="Notifications">
               <i class="bi bi-bell"></i>
             </summary>
             <div class="absolute right-0 z-10 mt-2 w-56 rounded-xl border border-slate-200 bg-white p-4 text-sm text-slate-500 shadow-lg">
