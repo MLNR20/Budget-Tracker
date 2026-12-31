@@ -417,8 +417,6 @@ def check_user_management():
     status, body = mine_("GET", f"/budgets/{budget['id']}/limits")
     check("the budget shows what's left", status == 200 and body[0]["spent"] == "80.00"
           and body[0]["remaining"] == "20.00", body)
-    status, body = mine_("GET", "/budgets/paged")
-    check("the budgets list carries the limits", status == 200 and body["items"][0]["limits"], body)
 
     status, old = mine_("POST", "/transactions", {**spend, "budget_id": None,
                                                  "transaction_date": "2020-02-03"})

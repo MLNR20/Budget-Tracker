@@ -7,9 +7,10 @@ import { element } from "../../core/dom.js";
 /*
  * createTableToolbar({ controls, usualDirection, onChange(), onReverse() })
  *   controls         // [{ name, type: "search" | "select", label, options }]
+ *   startDate        // false for rows that have no date
  *   usualDirection   // "asc" | "desc": how the server orders the list unasked
  */
-export function createTableToolbar({ controls = [], usualDirection = "asc", onChange, onReverse }) {
+export function createTableToolbar({ controls = [], startDate = true, usualDirection = "asc", onChange, onReverse }) {
   const search = controls.find((c) => c.type === "search");
   const selects = controls.filter((c) => c.type === "select");
   const options = new Map(selects.map((c) => [c.name, c.options]));
@@ -77,7 +78,7 @@ export function createTableToolbar({ controls = [], usualDirection = "asc", onCh
 
   return {
     search,
-    elements: () => [...selects.map(filterBox), startDateBox(), orderToggle()],
+    elements: () => [...selects.map(filterBox), ...(startDate ? [startDateBox()] : []), orderToggle()],
     // The part of a page request these controls decide.
     params: () => ({
       sort_dir: direction,

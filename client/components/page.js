@@ -63,7 +63,7 @@ document.addEventListener("click", (e) => {
 /* Breadcrumbs: Home / sidebar group / page, read from the sidebar     */
 /* ------------------------------------------------------------------ */
 
-function createBreadcrumbs(view, title) {
+function createBreadcrumbs(view, title, parent) {
   const list = element("ol", { className: "flex flex-wrap items-center gap-2 text-sm text-slate-500" });
   const add = (node) => {
     const item = element("li", { className: "flex items-center gap-2" });
@@ -86,6 +86,13 @@ function createBreadcrumbs(view, title) {
   let node = document.querySelector(`#sidebar [data-view="${view}"]`)?.previousElementSibling;
   while (node && !node.classList.contains("nav-label")) node = node.previousElementSibling;
   if (node) add(element("span", { text: node.textContent.trim() }));
+
+  // A page opened from a list links back to it.
+  if (parent) {
+    const link = element("button", { type: "button", className: "hover:text-blue-600 hover:underline", text: parent.label });
+    link.addEventListener("click", parent.onClick);
+    add(link);
+  }
 
   const current = element("span", { className: "font-medium text-slate-700", text: title });
   current.setAttribute("aria-current", "page");
@@ -127,20 +134,21 @@ function createNavTabs(tabs, current) {
 /* ------------------------------------------------------------------ */
 
 /*
- * createPage(host, { title, description, tabs })   // tabs: optional, see createNavTabs()
+ * createPage(host, { title, description, tabs, parent })
+ *   tabs: optional, see createNavTabs(). parent: optional { label, onClick }, the list this came from.
  * Fills `host` (in a "view-..." section) with a page: breadcrumbs, the title, subheader and
  * buttons, then the card.
  * Returns { header, body, panel }: add buttons with header.addButton(), put the content in
  * `body` (the card, also `panel`), and anything else that belongs above the card before `panel`.
  */
-export function createPage(host, { title, description, tabs }) {
+export function createPage(host, { title, description, tabs, parent }) {
   const page = element("div", { className: "page page-layout" });
   const top = element("div");
   const panel = element("section", { className: "panel" });
   const body = element("div");
   panel.append(body);
   const view = host.closest('[id^="view-"]')?.id.slice("view-".length);
-  page.append(createBreadcrumbs(view, title), top);
+  page.append(createBreadcrumbs(view, title, parent), top);
   if (tabs) page.append(createNavTabs(tabs, view));
   page.append(panel);
   host.replaceChildren(page);

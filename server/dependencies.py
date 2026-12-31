@@ -229,10 +229,8 @@ def get_expense_report_service(transactions: TransactionRepo) -> ExpenseReportSe
 ExpenseReportSvc = Annotated[ExpenseReportService, Depends(get_expense_report_service)]
 
 
-def get_budget_service(
-    db: DbSession, budgets: BudgetRepo, cards: CardRepo, limits: BudgetLimitSvc
-) -> BudgetService:
-    return BudgetService(budgets, cards, GoalBudgetRepository(db), limits)
+def get_budget_service(db: DbSession, budgets: BudgetRepo, cards: CardRepo) -> BudgetService:
+    return BudgetService(budgets, cards, GoalBudgetRepository(db))
 
 
 def get_card_service(db: DbSession, cards: CardRepo, budgets: BudgetRepo) -> CardService:

@@ -20,6 +20,8 @@ import { createDataTable } from "./table/data-table.js";
  *   actions,                  // extra row actions; onClick(row, page, button)
  *   headerActions,            // [{ label, icon, className, needs, onClick(page) }]
  *   permission,               // the page's key: add, edit and delete then need its permissions
+ *   needs,                    // or one permission that all three need, e.g. "budgets:edit"
+ *   parent,                   // { label, onClick }: the list this page was opened from
  *   editable(row), deletable(row),
  *   showNew: "first" | "last",// jump to where a created item appears (default: stay)
  *   onSaved(saved, row, page),// after a create (row is null) or an update
@@ -64,7 +66,7 @@ export function createCrudPage(host, config) {
     if (!part("form").open && part("form").childElementCount) closeForm();
   });
 
-  const needs = (action) => (config.permission ? `${config.permission}:${action}` : undefined);
+  const needs = (action) => config.needs || (config.permission ? `${config.permission}:${action}` : undefined);
 
   // Put something that isn't a dynamic form (e.g. a grid of checkboxes) in the form area.
   function showPanel(node) {
@@ -163,7 +165,7 @@ export function createCrudPage(host, config) {
     if (action.needs) button.dataset.needs = action.needs;
   }
   const addButton = header.addButton({ label: config.addLabel, icon: "plus-lg", onClick: () => openForm() });
-  if (config.permission) addButton.dataset.needs = needs("create");
+  if (needs("create")) addButton.dataset.needs = needs("create");
 
   const page = {
     table,

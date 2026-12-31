@@ -22,6 +22,8 @@ const PAGE_SIZES = [1, 2, 3, 4, 5, 6, 7, 8, 10, 25, 50, 100]; // "entries per pa
  *   controls,                 // [{ name, type: "search" | "select", label, options }]
  *   pageSize,                 // rows it opens with; 10 unless given
  *   defaultDir,               // "desc" if the server lists newest first
+ *   startDate,                // false hides the "Start date" filter, for rows without a date
+ *   globalSearch,             // false for a second table on a view: the top bar searches the first
  *   onError,
  *   columns: [{ label, sortKey, align: "right", render(row) -> HTML }],
  *   actions: [{ name, label, icon, needs, visible(row), onClick(row, button) }],  // label/icon may be functions
@@ -47,6 +49,7 @@ export function createDataTable(host, config) {
 
   const toolbar = createTableToolbar({
     controls: config.controls,
+    startDate: config.startDate,
     usualDirection: config.defaultDir,
     onChange: () => table.draw(), // back to the first page
     onReverse: () => {
@@ -177,7 +180,7 @@ export function createDataTable(host, config) {
     table?.search(text).draw();
   }
   const view = host.closest('[id^="view-"]')?.id.slice("view-".length);
-  if (view && toolbar.search) onSearch(view, searchFor);
+  if (view && toolbar.search && config.globalSearch !== false) onSearch(view, searchFor);
 
   return {
     // Fetch the current page again (building the table the first time).

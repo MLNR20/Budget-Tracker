@@ -106,6 +106,7 @@ export const Services = {
     ...resourceService("/budgets"),
     options: () => api("/budgets/options"), // every budget in brief, for dropdowns
     // The most to spend on a category out of a budget in a month.
+    limits: (id) => api(`/budgets/${id}/limits`), // each with what this month has used
     setLimit: (id, categoryId, data) => api(`/budgets/${id}/limits/${categoryId}`, { method: "PUT", json: data }),
     removeLimit: (id, categoryId) => api(`/budgets/${id}/limits/${categoryId}`, { method: "DELETE" }),
   },

@@ -13,7 +13,6 @@ from schemas import (
     Page,
     PageParams,
 )
-from services.budget_limit_service import BudgetLimitService
 from services.exceptions import BusinessRuleError, NotFoundError
 from services.pagination import PaginationService
 
@@ -22,16 +21,11 @@ ZERO = Decimal("0.00")
 
 class BudgetService:
     def __init__(
-        self,
-        budgets: BudgetRepository,
-        cards: CardRepository,
-        links: GoalBudgetRepository,
-        limits: BudgetLimitService,
+        self, budgets: BudgetRepository, cards: CardRepository, links: GoalBudgetRepository
     ):
         self.budgets = budgets
         self.cards = cards
         self.links = links
-        self.limits = limits
 
     def get(self, budget_id: int, user_id: int) -> Budget:
         budget = self.budgets.get_for_user(budget_id, user_id)
@@ -43,7 +37,7 @@ class BudgetService:
         return self.budgets.list_for_user(user_id, skip=skip, limit=limit)
 
     def page(self, user_id: int, params: PageParams) -> Page[BudgetWithCards]:
-        """Budgets with their cards and limits, so a page can be drawn without a request each."""
+        """Budgets with their cards, so a page can be drawn without fetching every card."""
 
         def with_cards(rows: Sequence[Budget]):
             items = []
@@ -53,7 +47,6 @@ class BudgetService:
                     BudgetWithCards(
                         **BudgetResponse.model_validate(budget).model_dump(),
                         cards=[CardResponse.model_validate(c) for c in cards],
-                        limits=self.limits.list(budget.id, user_id),
                     )
                 )
             return items
