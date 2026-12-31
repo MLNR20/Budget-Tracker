@@ -1,3 +1,5 @@
+from typing import Sequence
+
 from entities.user import User
 from repositories import PasswordResetTokenRepository, RefreshTokenRepository, UserRepository
 from schemas.access import AccountCreate, AccountResponse, AccountUpdate
@@ -24,18 +26,26 @@ class AccountService:
         self.roles = roles
 
     def _response(self, user: User) -> AccountResponse:
+        return self._account(user, self.roles.role_of(user.id))
+
+    def _responses(self, users: Sequence[User]) -> list[AccountResponse]:
+        roles = self.roles.roles_of([u.id for u in users])  # once for the page, not per row
+        return [self._account(u, roles[u.id]) for u in users]
+
+    @staticmethod
+    def _account(user: User, role: str | None) -> AccountResponse:
         return AccountResponse(
             id=user.id,
             first_name=user.first_name,
             last_name=user.last_name,
             email=user.email,
-            role=self.roles.role_of(user.id),
+            role=role,
             date_created=user.date_created,
             is_active=user.is_active,
         )
 
     def page(self, params: PageParams) -> Page[AccountResponse]:
-        return PaginationService(self.users).page(params, lambda rows: [self._response(u) for u in rows])
+        return PaginationService(self.users).page(params, self._responses)
 
     def _active(self, account_id: int) -> User:
         account = self.users.get(account_id)

@@ -1,3 +1,11 @@
+import { Services } from "../api/services.js";
+import { createPage } from "../components/page.js";
+import { createStatCard } from "../components/stat-card.js";
+import { CHART_COLORS, charts, upsertChart } from "../core/charts.js";
+import { $, element, escapeHtml, money } from "../core/dom.js";
+import { onShow, onSignOut } from "../core/views.js";
+import { cents } from "./shared.js";
+
 /* The Analytics page. For now it covers cards: how your money is spread across them. */
 
 /* ---------------------------- analytics --------------------------- */
@@ -136,3 +144,6 @@ function resetAnalytics() {
     charts[key] = null;
   }
 }
+
+onShow("analytics", loadAnalytics);
+onSignOut(resetAnalytics);

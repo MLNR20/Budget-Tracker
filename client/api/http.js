@@ -1,3 +1,7 @@
+import { changeMessage } from "./services.js";
+import { showSuccess } from "../components/toasts.js";
+import { session } from "../core/session.js";
+
 /* ------------------------------------------------------------------ */
 /* Every request to the API: axios sends it, TanStack Query caches and */
 /* de-duplicates the reads. Pages call `api()` or, better, Services.   */
@@ -14,28 +18,22 @@ const API_URL =
 
 // withCredentials lets the browser send/store the refresh cookie across origins. Every status
 // resolves, so only a request that never got an answer throws.
-const http = window.axios?.create({ baseURL: API_URL, withCredentials: true, validateStatus: () => true });
+export const http = window.axios?.create({ baseURL: API_URL, withCredentials: true, validateStatus: () => true });
 
 /* ---------------------------- session ----------------------------- */
-
-// The access token lives in memory only (never localStorage), so a script injected into the
-// page can't read a long-lived credential. The refresh token is an HttpOnly cookie that
-// JavaScript can't read at all; it is only used by refreshSession() below.
-let token = null;
-let currentUser = null;
 
 // Ask the API for a new access token using the refresh cookie.
 // Resolves to "ok", "denied" (no/expired/revoked refresh token) or "offline" (API unreachable).
 // Concurrent callers share one request, because each refresh token can only be used once.
 let refreshInFlight = null;
 
-function refreshSession() {
+export function refreshSession() {
   if (!refreshInFlight) {
     refreshInFlight = (async () => {
       try {
         const res = await http.post("/auth/refresh");
         if (res.status !== 200) return "denied";
-        token = res.data.access_token;
+        session.token = res.data.access_token;
         return "ok";
       } catch {
         return "offline";
@@ -87,7 +85,7 @@ async function send(path, opts = {}, retried = false) {
       method,
       params: params && withoutBlanks(params),
       data: json !== undefined ? json : form ? new URLSearchParams(form) : undefined,
-      headers: auth && token ? { Authorization: `Bearer ${token}` } : {},
+      headers: auth && session.token ? { Authorization: `Bearer ${session.token}` } : {},
       responseType: blob ? "blob" : "json",
     });
   } catch {
@@ -98,7 +96,7 @@ async function send(path, opts = {}, retried = false) {
     // The access token probably expired: get a new one and retry this request once.
     if (!retried && (await refreshSession()) === "ok") return send(path, opts, true);
     // Refresh failed too, so the session is really over.
-    logout("Your session expired. Please log in again.", false);
+    session.expired("Your session expired. Please log in again.");
     throw new Error("Unauthorized");
   }
 
@@ -129,7 +127,7 @@ const queryClientReady = import("https://cdn.jsdelivr.net/npm/@tanstack/query-co
 // caller, so nothing from before a change (or from the previous user) is reused.
 let cacheVersion = 0;
 
-function clearCache() {
+export function clearCache() {
   cacheVersion += 1;
   queryClientReady.then((client) => client?.removeQueries({ fetchStatus: "idle" }));
 }
@@ -154,7 +152,7 @@ function changesData(path, data) {
   return true;
 }
 
-async function api(path, opts = {}) {
+export async function api(path, opts = {}) {
   const { method = "GET", auth = true, blob = false } = opts;
   if (method === "GET") return auth && !blob ? cachedGet(path, opts) : send(path, opts);
 

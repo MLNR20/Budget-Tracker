@@ -45,6 +45,20 @@ class RoleService:
         )
         return role.name if role is not None and role.is_active else None
 
+    def roles_of(self, user_ids: list[int]) -> dict[int, str | None]:
+        """`role_of` for many accounts, in three queries however many there are."""
+        assigned = self.assignments.role_ids(user_ids)
+        roles = {r.id: r for r in self.roles.get_many(set(assigned.values()))}
+        default = self.roles.first(name=USER_ROLE)
+
+        def name(role: Role | None) -> str | None:
+            return role.name if role is not None and role.is_active else None
+
+        return {
+            user_id: name(roles.get(assigned[user_id]) if user_id in assigned else default)
+            for user_id in user_ids
+        }
+
     def is_admin(self, user_id: int) -> bool:
         return self.role_of(user_id) == ADMIN_ROLE
 

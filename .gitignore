@@ -2,5 +2,6 @@
 *.db
 venv/
 __pycache__/
-.claude/
+.claude/*
+!.claude/skills/
 *firebase-adminsdk*.json

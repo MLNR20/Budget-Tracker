@@ -87,7 +87,8 @@ def run_checks():
 
     status, _, body = call("GET", "/health")
     check("health", status == 200, body)
-    for path in ("/", "/app.js", "/components.js", "/pages/shared.js", "/pages/start.js", "/services.js"):
+    for path in ("/", "/main.js", "/api/services.js", "/auth/auth.js", "/components/table/data-table.js",
+                 "/pages/shared.js"):
         status, head, body = call("GET", path)
         check(f"client file {path}", status == 200 and len(body) > 500, status)
         # Browsers must ask for a newer copy each time, and get an empty 304 when there is none.
@@ -373,8 +374,9 @@ def check_user_management():
            "profile"}, mine)
     codes = [as_user(newcomer, "GET", p)[0] for p in
              ("/accounts/paged", "/roles/paged", "/roles/options", "/pages/paged",
-              "/audit-logs/paged", "/expenses/paged", "/expenses/summary")]
-    check("User role can't open admin pages", codes == [403] * 7, codes)
+              "/audit-logs/paged", "/expenses/paged", "/expenses/summary", "/expenses/csv",
+              "/expenses/pdf")]
+    check("User role can't open admin pages", codes == [403] * 9, codes)
 
     # The admin sees every user's expenses, and only expenses.
     for who, amount, kind in ((newcomer, "120.50", "expense"), (newcomer, "900.00", "income"),
@@ -387,6 +389,11 @@ def check_user_management():
           status == 200 and [amount for _, amount in rows] == ["30.00", "120.50"]
           and rows[0][0] == admin_email and rows[1][0] != admin_email, rows)
     spender = body["items"][1]["user_id"]
+    for file_format, start in (("csv", b"Date,User,Email,Description,Category,Amount (PHP)"),
+                               ("pdf", b"%PDF-")):
+        status, file = boss("GET", f"/expenses/{file_format}?search=tracked-spend")
+        check(f"admin exports expenses as {file_format}",
+              status == 200 and start in file[:200], (status, file[:80]))
     status, body = boss("GET", f"/expenses/paged?user_id={spender}&search=tracked-spend")
     check("filter expenses by user", status == 200 and body["total"] == 1, body)
     status, body = boss("GET", "/expenses/summary")

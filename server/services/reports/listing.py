@@ -1,4 +1,4 @@
-"""Reports of a list (accounts, roles). Subclasses only say which columns it has."""
+"""Reports of a list (accounts, roles, everyone's expenses). Subclasses only say which columns it has."""
 
 from abc import ABC, abstractmethod
 from dataclasses import dataclass

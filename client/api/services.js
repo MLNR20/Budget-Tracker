@@ -1,3 +1,5 @@
+import { api } from "./http.js";
+
 /* ------------------------------------------------------------------ */
 /* Services: one object per resource, so pages never build URLs.       */
 /* `api()` comes from http.js and handles auth, caching and errors.    */
@@ -57,7 +59,7 @@ const OTHER_CHANGES = [
 ];
 
 // The success message for a request, or null when it shouldn't have one.
-function changeMessage(method, path) {
+export function changeMessage(method, path) {
   for (const [verb, pattern, done] of CHANGE_MESSAGES) {
     const match = verb === method && path.match(pattern);
     if (match) return `${RECORD_NAMES[match[1]]} ${done}`;
@@ -66,7 +68,7 @@ function changeMessage(method, path) {
   return other ? other[2] : null;
 }
 
-const Services = {
+export const Services = {
   // Forgot / reset password, for someone who is not signed in.
   auth: {
     resetOptions: () => api("/auth/reset-options", { auth: false }), // { code_required }
@@ -94,7 +96,7 @@ const Services = {
   reports: {
     // Resolves to the file; format is "pdf" or "csv". query: { report, category, date_from, date_to, tz_offset_minutes }
     expenses: (format, query) => api(`/reports/expenses/${format}`, { params: query, blob: true }),
-    // list: "accounts" | "roles". query: { search, sort_by, sort_dir, tz_offset_minutes }
+    // list: "accounts" | "roles" | "expenses". query: { search, sort_by, sort_dir, tz_offset_minutes }
     list: (list, format, query) => api(`/${list}/${format}`, { params: pageParams(query), blob: true }),
   },
   budgets: {

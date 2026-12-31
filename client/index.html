@@ -28,9 +28,9 @@
       .btn-primary { @apply rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white transition hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-300; }
       .btn-outline-danger { @apply rounded-lg border border-red-300 px-3 py-1.5 text-sm text-red-600 transition hover:bg-red-50; }
       /* Export: black text and border, opening a list of file types. */
-      .btn-export { @apply cursor-pointer list-none rounded-lg border border-slate-900 bg-transparent px-4 py-2 text-sm font-medium text-slate-900 transition hover:bg-slate-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-slate-400 disabled:opacity-60 [&::-webkit-details-marker]:hidden; }
-      .menu-list { @apply absolute right-0 top-full z-20 mt-1 w-max min-w-full rounded-lg border border-slate-900 bg-white py-1 shadow-lg; }
-      .menu-item { @apply flex w-full cursor-pointer items-center gap-2 px-4 py-2 text-left text-sm text-slate-900 hover:bg-slate-100; }
+      .btn-export { @apply cursor-pointer list-none rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-slate-400 disabled:opacity-60 [&::-webkit-details-marker]:hidden; }
+      .menu-list { @apply absolute right-0 top-full z-20 mt-1 w-max min-w-full rounded-lg border border-slate-300 bg-white py-1 shadow-lg; }
+      .menu-item { @apply flex w-full cursor-pointer items-center gap-2 px-4 py-2 text-left text-sm text-slate-700 hover:bg-slate-100; }
       .btn-secondary { @apply rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-100; }
       .btn-icon { @apply rounded-lg border border-slate-300 px-2 py-1 text-slate-500 transition hover:bg-slate-100; }
 
@@ -455,30 +455,11 @@
 
   <!-- Chart.js for the dashboard charts -->
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4"></script>
-  <!-- DataTables (no jQuery needed): the tables built by components.js -->
+  <!-- DataTables (no jQuery needed): the tables built by components/table/ -->
   <script src="https://cdn.jsdelivr.net/npm/datatables.net@3.1.6/js/dataTables.min.js"></script>
   <!-- axios: every request to the API (TanStack Query is imported by http.js) -->
   <script src="https://cdn.jsdelivr.net/npm/axios@1.23.0/dist/axios.min.js" integrity="sha256-IV6ommkn2CjegjNMpmGt5FqnuV6uZA9M9Y14JJKwv4k=" crossorigin="anonymous"></script>
-  <!-- Order matters: http, services and components first, then pages/ (start.js, last, starts the app) -->
-  <script src="http.js"></script>
-  <script src="services.js"></script>
-  <script src="components.js"></script>
-  <script src="app.js"></script>
-  <script src="pages/shared.js"></script>
-  <script src="pages/transactions.js"></script>
-  <script src="pages/dashboard.js"></script>
-  <script src="pages/cards.js"></script>
-  <script src="pages/banks.js"></script>
-  <script src="pages/budgets.js"></script>
-  <script src="pages/recurring.js"></script>
-  <script src="pages/goals.js"></script>
-  <script src="pages/profile.js"></script>
-  <script src="pages/users.js"></script>
-  <script src="pages/roles.js"></script>
-  <script src="pages/page-access.js"></script>
-  <script src="pages/audit-logs.js"></script>
-  <script src="pages/expenses.js"></script>
-  <script src="pages/analytics.js"></script>
-  <script src="pages/start.js"></script>
+  <!-- The app: ES modules, starting at main.js -->
+  <script type="module" src="main.js"></script>
 </body>
 </html>

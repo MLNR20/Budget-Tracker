@@ -1,3 +1,11 @@
+import { Services } from "../api/services.js";
+import { createCrudPage } from "../components/crud-page.js";
+import { $, escapeHtml, money } from "../core/dom.js";
+import { CARD_ICONS, CARD_ICON_KEYWORDS, safeIcon } from "../core/icons.js";
+import { can } from "../core/permissions.js";
+import { onShow, onSignOut } from "../core/views.js";
+import { amountField, balanceField, cents, iconTile, searchControl } from "./shared.js";
+
 /* The Cards page. */
 
 /* ----------------------------- cards ------------------------------ */
@@ -14,7 +22,7 @@ function leftToSplit(budget, editingCard = null) {
   return cents(Number(budget.current_amount) - allocated);
 }
 
-const iconField = (value) => ({
+export const iconField = (value) => ({
   name: "icon",
   label: "Icon",
   type: "icons",
@@ -23,7 +31,7 @@ const iconField = (value) => ({
   value: value && safeIcon(value),
 });
 
-const cardNameField = (value) => ({
+export const cardNameField = (value) => ({
   name: "name",
   label: "Name",
   maxLength: 100,
@@ -35,7 +43,7 @@ const cardNameField = (value) => ({
 
 // The bank a card belongs to (optional). Left out when the banks can't be listed, so saving
 // doesn't unlink the card's bank.
-async function bankFields(card = null) {
+export async function bankFields(card = null) {
   if (!can("banks")) return [];
   const banks = await Services.banks.options();
   return [
@@ -52,10 +60,10 @@ async function bankFields(card = null) {
 }
 
 // What the card API takes: the bank's id as a number, or null for none.
-const withBankId = (values) =>
+export const withBankId = (values) =>
   values.bank_id ? { ...values, bank_id: Number(values.bank_id) } : values;
 
-const confirmCardDelete = () => "Delete this card? Its amount goes back to the budget.";
+export const confirmCardDelete = () => "Delete this card? Its amount goes back to the budget.";
 
 const cardsPage = createCrudPage($("view-cards"), {
   title: "Cards",
@@ -148,3 +156,6 @@ async function loadCardsView() {
     if (err.message !== "Unauthorized") cardsPage.showError(err.message);
   }
 }
+
+onShow("cards", loadCardsView);
+onSignOut(() => cardsPage.reset());

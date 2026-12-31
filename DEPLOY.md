@@ -67,7 +67,7 @@ aren't verified, so the two are never merged automatically.
 
 `.github/workflows/ci-cd.yml` runs on every push and on pull requests to `main`:
 
-1. **Test:** checks the client syntax and runs `tests/smoke_test.py` with production settings
+1. **Test:** checks the client syntax, runs the unit tests (`tests/unit_test.py`) and then `tests/smoke_test.py` with production settings
    against PostgreSQL.
 2. **Docker image:** builds and starts it with `docker-compose.yml` and checks that it serves the
    app.

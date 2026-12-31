@@ -1,3 +1,22 @@
+import { api } from "../api/http.js";
+import { Services } from "../api/services.js";
+import { createCrudPage } from "../components/crud-page.js";
+import { $, escapeHtml } from "../core/dom.js";
+import { onBeforeEnter, onShow, onSignOut } from "../core/views.js";
+import { refreshTransactions } from "./dashboard.js";
+import {
+  TYPE_FILTER,
+  amountField,
+  badge,
+  categoryField,
+  descriptionField,
+  formatDay,
+  searchControl,
+  signedAmount,
+  todayIso,
+  typeField,
+} from "./shared.js";
+
 /* The Recurring page. */
 
 /* --------------------------- recurring ---------------------------- */
@@ -6,7 +25,7 @@
 // just returns 0. Throttled so login + opening the dashboard don't fire it twice in a row.
 let lastCatchUp = 0;
 
-async function catchUpRecurring() {
+export async function catchUpRecurring() {
   if (Date.now() - lastCatchUp < 5000) return 0;
   lastCatchUp = Date.now();
   try {
@@ -136,3 +155,10 @@ const recurringPage = createCrudPage($("view-recurring"), {
 });
 
 const loadRecurring = () => recurringPage.load();
+
+onShow("recurring", loadRecurring);
+onBeforeEnter(catchUpRecurring);
+onSignOut(() => {
+  recurringPage.reset();
+  lastCatchUp = 0;
+});

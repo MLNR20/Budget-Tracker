@@ -1,12 +1,20 @@
+import { Services } from "../api/services.js";
+import { logout, showAuthInfo } from "../auth/auth.js";
+import { firebase, googleErrorMessage, googleIdToken } from "../auth/google.js";
+import { createDynamicForm } from "../components/dynamic-form.js";
+import { createPage } from "../components/page.js";
+import { $, escapeHtml } from "../core/dom.js";
+import { session } from "../core/session.js";
+import { onShow, onSignOut } from "../core/views.js";
+import { EMAIL_PATTERN } from "./shared.js";
+
 /* The Profile page. */
 
 /* ---------------------------- profile ----------------------------- */
 /* Who you are signed in as: edit your details, change your password.  */
-/* `currentUser`, `logout()` and `showAuthInfo()` come from app.js.    */
 
 const fullName = (user) => `${user.first_name} ${user.last_name}`;
 const initialsOf = (user) => `${user.first_name[0] || ""}${user.last_name[0] || ""}`.toUpperCase();
-const EMAIL_PATTERN = /^\S+@\S+\.\S+$/;
 
 function profileSummaryHtml(user) {
   const since = new Date(user.date_created).toLocaleDateString("en-PH", {
@@ -26,7 +34,7 @@ function profileSummaryHtml(user) {
 async function loadProfile() {
   const view = $("view-profile");
   try {
-    currentUser = await Services.users.me(); // not the copy from login: it may have changed
+    session.user = await Services.users.me(); // not the copy from login: it may have changed
   } catch (err) {
     if (err.message === "Unauthorized") return;
     view.textContent = err.message;
@@ -54,17 +62,17 @@ async function loadProfile() {
         </div>`;
   const part = (name) => view.querySelector(`[data-part="${name}"]`);
 
-  part("summary").innerHTML = profileSummaryHtml(currentUser);
+  part("summary").innerHTML = profileSummaryHtml(session.user);
   // Only offered when the server has Firebase settings.
   function showGoogle() {
     if (!firebase) return;
     part("google-section").classList.remove("hidden");
     part("google").replaceChildren();
-    if (currentUser.google_connected) {
+    if (session.user.google_connected) {
       part("google-text").textContent = "Connected. You can sign in with Google or your password.";
       return;
     }
-    part("google-text").textContent = `Sign in with the Google account for ${currentUser.email} too.`;
+    part("google-text").textContent = `Sign in with the Google account for ${session.user.email} too.`;
     createDynamicForm(part("google"), {
       layout: "grid gap-4",
       submitLabel: "Connect Google",
@@ -81,7 +89,7 @@ async function loadProfile() {
           if (message) throw new Error(message);
           return;
         }
-        currentUser = await Services.users.connectGoogle({ id_token: idToken, current_password });
+        session.user = await Services.users.connectGoogle({ id_token: idToken, current_password });
         showGoogle();
       },
     });
@@ -89,15 +97,15 @@ async function loadProfile() {
   showGoogle();
 
   // The server stores emails lowercased, so a change of capitals alone isn't a change.
-  const emailChanged = (email) => email.toLowerCase() !== currentUser.email.toLowerCase();
+  const emailChanged = (email) => email.toLowerCase() !== session.user.email.toLowerCase();
 
   createDynamicForm(part("details"), {
     layout: "grid gap-4 sm:grid-cols-2",
     submitLabel: "Save changes",
     submitIcon: "check-lg",
     fields: [
-      { name: "first_name", label: "First name", maxLength: 50, autocomplete: "given-name", required: true, requiredMessage: "Enter your first name.", value: currentUser.first_name },
-      { name: "last_name", label: "Last name", maxLength: 50, autocomplete: "family-name", required: true, requiredMessage: "Enter your last name.", value: currentUser.last_name },
+      { name: "first_name", label: "First name", maxLength: 50, autocomplete: "given-name", required: true, requiredMessage: "Enter your first name.", value: session.user.first_name },
+      { name: "last_name", label: "Last name", maxLength: 50, autocomplete: "family-name", required: true, requiredMessage: "Enter your last name.", value: session.user.last_name },
       {
         name: "email",
         label: "Email",
@@ -106,7 +114,7 @@ async function loadProfile() {
         autocomplete: "email",
         required: true,
         requiredMessage: "Enter your email.",
-        value: currentUser.email,
+        value: session.user.email,
         span: "sm:col-span-2",
         validate: (email) => (EMAIL_PATTERN.test(email) ? "" : "Enter a valid email address."),
       },
@@ -125,11 +133,11 @@ async function loadProfile() {
     onChange: ({ email }, form) => form.setHidden("current_password", !emailChanged(email)),
     onSubmit: async ({ current_password, ...values }, form) => {
       if (emailChanged(values.email)) values.current_password = current_password;
-      currentUser = await Services.users.updateMe(values);
-      form.set({ email: currentUser.email, current_password: "" });
+      session.user = await Services.users.updateMe(values);
+      form.set({ email: session.user.email, current_password: "" });
       form.setHidden("current_password", true);
-      $("user-name").textContent = fullName(currentUser);
-      part("summary").innerHTML = profileSummaryHtml(currentUser);
+      $("user-name").textContent = fullName(session.user);
+      part("summary").innerHTML = profileSummaryHtml(session.user);
     },
   });
 
@@ -169,3 +177,6 @@ async function loadProfile() {
   });
   password.setHint("new_password", "At least 8 characters.");
 }
+
+onShow("profile", loadProfile);
+onSignOut(() => $("view-profile").replaceChildren());

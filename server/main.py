@@ -1,3 +1,4 @@
+import mimetypes
 from contextlib import asynccontextmanager
 from pathlib import Path
 
@@ -139,6 +140,9 @@ class ClientFiles(StaticFiles):
         response.headers["Cache-Control"] = "no-cache"
         return response
 
+
+# Browsers refuse to run a module served as anything else, and some Windows setups map .js wrongly.
+mimetypes.add_type("text/javascript", ".js")
 
 # Serve the client from the same origin as the API. Mounted last, so every API route wins over it.
 _CLIENT_DIR = Path(__file__).resolve().parent.parent / "client"

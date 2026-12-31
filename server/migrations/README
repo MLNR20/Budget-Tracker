@@ -1,0 +1,14 @@
+Database migrations (Alembic). Run these from the server/ folder.
+
+The app applies pending revisions by itself when it starts (database.init_db).
+
+To change the schema:
+1. Edit the model in entities/.
+2. Make a revision:     alembic revision --autogenerate -m "add note to transactions"
+3. Read the new file in migrations/versions/ and fix anything autogenerate got wrong. It can't see
+   renames (it drops and adds), and on SQLite it can't compare the active-role-name index.
+4. Apply it:            alembic upgrade head
+5. Undo the last one:   alembic downgrade -1
+
+Both commands use DATABASE_URL, which .env may point at the real database. Check it first.
+Never edit baseline_schema.py or a revision that has already been deployed.

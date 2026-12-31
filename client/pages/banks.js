@@ -1,3 +1,11 @@
+import { Services } from "../api/services.js";
+import { createCrudPage } from "../components/crud-page.js";
+import { $, escapeHtml } from "../core/dom.js";
+import { safeIcon } from "../core/icons.js";
+import { onShow, onSignOut } from "../core/views.js";
+import { iconField } from "./cards.js";
+import { iconTile, searchControl } from "./shared.js";
+
 /* The Banks page. */
 
 /* ----------------------------- banks ------------------------------ */
@@ -44,3 +52,6 @@ const banksPage = createCrudPage($("view-banks"), {
   }),
   confirmDelete: (b) => `Delete the bank "${b.name}"?`,
 });
+
+onShow("banks", () => banksPage.load());
+onSignOut(() => banksPage.reset());

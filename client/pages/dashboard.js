@@ -1,9 +1,27 @@
+import { Services } from "../api/services.js";
+import { createPagedList } from "../components/paged-list.js";
+import { createStatCard } from "../components/stat-card.js";
+import { createDataTable } from "../components/table/data-table.js";
+import { $, escapeHtml, money } from "../core/dom.js";
+import { safeIcon } from "../core/icons.js";
+import { can } from "../core/permissions.js";
+import { onEnter, onShow, onSignOut } from "../core/views.js";
+import { loadCharts } from "./dashboard-charts.js";
+import { catchUpRecurring } from "./recurring.js";
+import { TYPE_FILTER, searchControl } from "./shared.js";
+import {
+  categoryFilter,
+  confirmTransactionDelete,
+  transactionColumns,
+} from "./transaction-columns.js";
+import { transactionPage } from "./transactions.js";
+
 /* The dashboard: stat cards, recent transactions and card tiles. */
 
 /* --------------------------- dashboard ---------------------------- */
 
 let transactionCount = 0;
-let usedCategories = []; // for the filter dropdowns
+export let usedCategories = []; // for the filter dropdowns
 let summaryRequestId = 0;
 
 const statCards = {
@@ -97,13 +115,13 @@ async function loadSummary() {
 }
 
 // Everything on the dashboard that depends on the transactions.
-function refreshDashboardNumbers() {
+export function refreshDashboardNumbers() {
   refreshNumbers();
   if (can("dashboard")) dashboardTable.load();
 }
 
 // Transactions changed somewhere other than the Transactions view itself.
-function refreshTransactions() {
+export function refreshTransactions() {
   refreshDashboardNumbers();
   if (can("transactions")) transactionPage.load();
 }
@@ -122,4 +140,27 @@ $("clear-all").addEventListener("click", async () => {
   } catch (err) {
     if (err.message !== "Unauthorized") showTransactionsError(err.message);
   }
+});
+
+// The totals and charts, for those who may see transactions at all.
+function refreshNumbers() {
+  if (!can("dashboard") && !can("transactions")) return;
+  loadSummary();
+  loadCharts();
+}
+
+onShow("dashboard", () => {
+  loadDashboard();
+  // Opening the dashboard also creates anything that has come due; refresh if it did.
+  catchUpRecurring().then((created) => { if (created) refreshTransactions(); });
+});
+onEnter(refreshNumbers);
+onSignOut(() => {
+  dashboardTable.reset();
+  dashboardCards.reset();
+  $("dashboard-cards").replaceChildren();
+  summaryRequestId += 1;
+  transactionCount = 0;
+  for (const card of Object.values(statCards)) card.set(money(0));
+  showTransactionsError("");
 });

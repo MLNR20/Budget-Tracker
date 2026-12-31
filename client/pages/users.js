@@ -1,51 +1,30 @@
+import { Services } from "../api/services.js";
+import { createCrudPage } from "../components/crud-page.js";
+import { $, escapeHtml } from "../core/dom.js";
+import { session } from "../core/session.js";
+import { onShow, onSignOut } from "../core/views.js";
+import { EMAIL_PATTERN, badge, searchControl, exportActions } from "./shared.js";
+
 /* The Users page, and what the admin lists share. */
 
 /* ----------------------- users, roles, pages ---------------------- */
 
 // Administrators only (the API enforces it). Every delete here is a soft delete.
 
-const createdColumn = {
+export const createdColumn = {
   label: "Created",
   sortKey: "date",
   render: (row) => `<span class="whitespace-nowrap text-slate-500">${new Date(row.date_created).toLocaleDateString()}</span>`,
 };
-const statusColumn = {
+export const statusColumn = {
   label: "Status",
   sortKey: "status",
   render: (row) => (row.is_active ? badge("Active", "green") : badge("Deleted", "gray")),
 };
 const fullNameOf = (user) => `${user.first_name} ${user.last_name}`;
 
-// Downloads the whole list (not just the page on screen) with the table's search and sort.
-async function downloadList(list, format, { search, sort_by, sort_dir, date_from }) {
-  const file = await Services.reports.list(list, format, {
-    search,
-    sort_by,
-    sort_dir,
-    date_from,
-    tz_offset_minutes: -new Date().getTimezoneOffset(),
-  });
-  saveFile(file, `${list}-${todayIso()}.${format}`);
-}
-
-// One "Export" dropdown holding both file types.
-const exportActions = (list) => [
-  {
-    label: "Export",
-    icon: "download",
-    items: [
-      { format: "pdf", label: "Print PDF", icon: "printer" },
-      { format: "csv", label: "Export CSV", icon: "filetype-csv" },
-    ].map(({ format, label, icon }) => ({
-      label,
-      icon,
-      onClick: (page) => downloadList(list, format, page.table.lastQuery()),
-    })),
-  },
-];
-
 // The extra row button on a deleted row.
-const restoreAction = (service) => ({
+export const restoreAction = (service) => ({
   name: "restore",
   label: "Restore",
   icon: "arrow-counterclockwise",
@@ -56,11 +35,11 @@ const restoreAction = (service) => ({
   },
 });
 
-const isActive = (row) => row.is_active;
-const isSelf = (row) => row?.id === currentUser.id;
+export const isActive = (row) => row.is_active;
+const isSelf = (row) => row?.id === session.user.id;
 
 // Users and Roles share a tab bar under their headers.
-const PEOPLE_TABS = [
+export const PEOPLE_TABS = [
   { view: "accounts", label: "Users", icon: "people" },
   { view: "roles", label: "Roles", icon: "shield-lock" },
 ];
@@ -149,8 +128,11 @@ const accountsPage = createCrudPage($("view-accounts"), {
   },
   onSaved: (saved) => {
     if (!isSelf(saved)) return;
-    currentUser = { ...currentUser, first_name: saved.first_name, last_name: saved.last_name, email: saved.email };
-    $("user-name").textContent = fullNameOf(currentUser);
+    session.user = { ...session.user, first_name: saved.first_name, last_name: saved.last_name, email: saved.email };
+    $("user-name").textContent = fullNameOf(session.user);
   },
   confirmDelete: (a) => `Delete ${fullNameOf(a)}'s account (${a.email})? They will be signed out.`,
 });
+
+onShow("accounts", () => accountsPage.load());
+onSignOut(() => accountsPage.reset());

@@ -1,6 +1,7 @@
 import enum
 
 from services.reports.account_list import AccountListReport
+from services.reports.expense_list import ExpenseListReport
 from services.reports.listing import ListReport, ListReportData
 from services.reports.role_list import RoleListReport
 
@@ -8,6 +9,7 @@ from services.reports.role_list import RoleListReport
 class ListReportType(str, enum.Enum):
     accounts = "accounts"
     roles = "roles"
+    expenses = "expenses"
 
 
 class ListReportFactory:
@@ -20,6 +22,7 @@ class ListReportFactory:
     _reports: dict[ListReportType, type[ListReport]] = {
         ListReportType.accounts: AccountListReport,
         ListReportType.roles: RoleListReport,
+        ListReportType.expenses: ExpenseListReport,
     }
 
     @classmethod

@@ -1,3 +1,11 @@
+import { Services } from "../api/services.js";
+import { createCrudPage } from "../components/crud-page.js";
+import { $, escapeHtml, money } from "../core/dom.js";
+import { safeIcon } from "../core/icons.js";
+import { onShow, onSignOut } from "../core/views.js";
+import { bankFields, cardNameField, confirmCardDelete, iconField, withBankId } from "./cards.js";
+import { amountField, balanceField, cents, searchControl } from "./shared.js";
+
 /* The Budgets page. */
 
 /* ---------------------------- budgets ----------------------------- */
@@ -123,3 +131,6 @@ const budgetsPage = createCrudPage($("view-budgets"), {
 });
 
 const loadBudgets = () => budgetsPage.load();
+
+onShow("budgets", loadBudgets);
+onSignOut(() => budgetsPage.reset());

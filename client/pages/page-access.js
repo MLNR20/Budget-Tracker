@@ -1,3 +1,11 @@
+import { Services } from "../api/services.js";
+import { createReadOnlyTable } from "../components/read-only-table.js";
+import { $, escapeHtml } from "../core/dom.js";
+import { applyAccess } from "../core/permissions.js";
+import { onShow, onSignOut } from "../core/views.js";
+import { searchControl, utcDate } from "./shared.js";
+import { statusColumn } from "./users.js";
+
 /* The admin's Pages page. */
 
 const thenRefreshAccess = (change) => async (id) => {
@@ -31,3 +39,6 @@ const pagesPage = createReadOnlyTable($("view-pages"), {
     confirm: (p) => `Delete the ${p.name} page? Nobody can open it until you restore it.`,
   },
 });
+
+onShow("pages", () => pagesPage.load());
+onSignOut(() => pagesPage.reset());

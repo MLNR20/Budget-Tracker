@@ -1,3 +1,11 @@
+import { Services } from "../api/services.js";
+import { createCrudPage } from "../components/crud-page.js";
+import { $, element, escapeHtml } from "../core/dom.js";
+import { PAGE_ACTIONS } from "../core/permissions.js";
+import { onShow, onSignOut } from "../core/views.js";
+import { badge, searchControl, exportActions } from "./shared.js";
+import { PEOPLE_TABS, createdColumn, isActive, restoreAction, statusColumn } from "./users.js";
+
 /* The Roles page and its permissions. */
 
 /* A role's permissions: one row per page, one checkbox per action. */
@@ -135,3 +143,6 @@ const rolesPage = createCrudPage($("view-roles"), {
 });
 
 // A deleted or restored page leaves or rejoins the sidebar at once.
+
+onShow("roles", () => rolesPage.load());
+onSignOut(() => rolesPage.reset());

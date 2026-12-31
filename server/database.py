@@ -1,12 +1,15 @@
 import warnings
+from pathlib import Path
 from typing import Iterator
 
-from sqlalchemy import create_engine, event, inspect, text
+from alembic import command
+from alembic.config import Config
+from sqlalchemy import create_engine, event, inspect
 from sqlalchemy.engine import make_url
 from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
-from sqlalchemy.schema import CreateIndex, CreateTable
 
 from config import DATABASE_URL
+from migrations import legacy
 
 
 def _build_engine():
@@ -54,66 +57,14 @@ def get_db() -> Iterator[Session]:
         yield session
 
 
+def alembic_config() -> Config:
+    return Config(str(Path(__file__).parent / "alembic.ini"))
+
+
 def init_db() -> None:
-    # Import entities so they register on Base.metadata before create_all.
-    import entities  # noqa: F401
-
-    Base.metadata.create_all(bind=engine)
-    _add_missing_columns()
-    _make_role_names_unique_while_active()
-
-
-def _add_missing_columns() -> None:
-    """`create_all` only creates whole tables, so add columns introduced on existing ones."""
-    added = (
-        ("cards", "bank_id", (
-            "ALTER TABLE cards ADD COLUMN bank_id INTEGER REFERENCES banks(id) ON DELETE SET NULL",
-            "CREATE INDEX ix_cards_bank_id ON cards (bank_id)",
-        )),
-        ("users", "google_uid", (
-            "ALTER TABLE users ADD COLUMN google_uid VARCHAR(128)",
-            "CREATE UNIQUE INDEX ix_users_google_uid ON users (google_uid)",
-        )),
-    )
-    for table, column, statements in added:
-        if any(existing["name"] == column for existing in inspect(engine).get_columns(table)):
-            continue
-        with engine.begin() as connection:
-            for statement in statements:
-                connection.execute(text(statement))
-
-
-def _make_role_names_unique_while_active() -> None:
-    """Older databases made `roles.name` unique across deleted roles too. Swap that constraint
-    for the active-only index, so a deleted role's name can be used again."""
-    from entities.role import Role
-
-    old = [c for c in inspect(engine).get_unique_constraints("roles") if c["column_names"] == ["name"]]
-    if not old:
-        return
-    index = next(i for i in Role.__table__.indexes if i.name == "uq_roles_active_name")
-    if engine.dialect.name != "sqlite":
-        with engine.begin() as connection:
-            connection.execute(text(f'ALTER TABLE roles DROP CONSTRAINT "{old[0]["name"]}"'))
-            index.create(connection, checkfirst=True)
-        return
-
-    # SQLite can't drop a constraint, so the table is rebuilt. Foreign keys are off meanwhile:
-    # dropping the old table would otherwise delete the rows that point at each role.
-    columns = ", ".join(column.name for column in Role.__table__.columns)
-    create = str(CreateTable(Role.__table__).compile(engine)).replace(
-        "CREATE TABLE roles", "CREATE TABLE roles_new", 1
-    )
-    raw = engine.raw_connection()
-    try:
-        cursor = raw.cursor()
-        cursor.execute("PRAGMA foreign_keys=OFF")
-        cursor.executescript(
-            f"BEGIN; {create}; INSERT INTO roles_new ({columns}) SELECT {columns} FROM roles; "
-            "DROP TABLE roles; ALTER TABLE roles_new RENAME TO roles; "
-            f"{CreateIndex(index).compile(engine)}; COMMIT;"
-        )
-        cursor.execute("PRAGMA foreign_keys=ON")
-        cursor.close()
-    finally:
-        raw.close()
+    """Bring the database up to the newest revision in migrations/versions/."""
+    tables = inspect(engine).get_table_names()
+    if "users" in tables and "alembic_version" not in tables:  # made before migrations
+        command.upgrade(alembic_config(), "0001")
+        legacy.upgrade(engine)
+    command.upgrade(alembic_config(), "head")

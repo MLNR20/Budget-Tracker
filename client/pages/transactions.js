@@ -1,40 +1,28 @@
+import { Services } from "../api/services.js";
+import { createCrudPage } from "../components/crud-page.js";
+import { $, saveFile } from "../core/dom.js";
+import { onShow, onSignOut } from "../core/views.js";
+import { refreshDashboardNumbers, usedCategories } from "./dashboard.js";
+import {
+  TYPE_FILTER,
+  amountField,
+  categoryField,
+  descriptionField,
+  searchControl,
+  todayIso,
+  typeField,
+} from "./shared.js";
+import {
+  categoryFilter,
+  confirmTransactionDelete,
+  transactionColumns,
+} from "./transaction-columns.js";
+
 /* The Transactions page and the expense export. */
 
 /* ------------------------- transactions --------------------------- */
 
-const transactionColumns = {
-  date: {
-    label: "Date",
-    sortKey: "date",
-    render: (t) => `<span class="whitespace-nowrap text-slate-500">${new Date(t.date_created).toLocaleDateString()}</span>`,
-  },
-  description: { label: "Description", sortKey: "description", render: (t) => escapeHtml(t.description) },
-  category: { label: "Category", sortKey: "category", render: (t) => badge(t.category) },
-  type: {
-    label: "Type",
-    sortKey: "type",
-    render: (t) => badge(t.type === "income" ? "Income" : "Expense", t.type === "income" ? "green" : "gray"),
-  },
-  amount: { label: "Amount", sortKey: "amount", align: "right", render: signedAmount },
-};
 
-const categoryFilter = {
-  name: "category",
-  type: "select",
-  label: "Category",
-  options: [{ value: "", label: "All categories" }],
-};
-
-const confirmTransactionDelete = (t) => `Delete the transaction "${t.description}"?`;
-
-function saveFile(blob, filename) {
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = filename;
-  link.click();
-  setTimeout(() => URL.revokeObjectURL(url), 0);
-}
 
 function openExpenseExport(page) {
   page.closeForm();
@@ -92,7 +80,7 @@ function openExpenseExport(page) {
 }
 
 // The Transactions view.
-const transactionPage = createCrudPage($("view-transactions"), {
+export const transactionPage = createCrudPage($("view-transactions"), {
   title: "Transactions",
   description: "Add, edit and delete your income and expenses.",
   addLabel: "New transaction",
@@ -122,3 +110,6 @@ const transactionPage = createCrudPage($("view-transactions"), {
   confirmDelete: confirmTransactionDelete,
   onChanged: () => refreshDashboardNumbers(),
 });
+
+onShow("transactions", () => transactionPage.load());
+onSignOut(() => transactionPage.reset());

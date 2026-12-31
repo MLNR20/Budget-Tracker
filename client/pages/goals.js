@@ -1,3 +1,22 @@
+import { Services } from "../api/services.js";
+import { makeTypeable } from "../components/combobox.js";
+import { createCrudPage } from "../components/crud-page.js";
+import { createDynamicForm } from "../components/dynamic-form.js";
+import { pageOfArray, sortedRows } from "../components/paged-list.js";
+import { createDataTable } from "../components/table/data-table.js";
+import { $, escapeHtml, money } from "../core/dom.js";
+import { can } from "../core/permissions.js";
+import { onShow, onSignOut } from "../core/views.js";
+import {
+  amountField,
+  badge,
+  descriptionField,
+  formatDay,
+  iconTile,
+  searchControl,
+  todayIso,
+} from "./shared.js";
+
 /* The Goals list and one goal's detail view. */
 
 /* ----------------------------- goals ------------------------------ */
@@ -473,4 +492,14 @@ $("goal-detail").addEventListener("submit", (e) => {
   goalAction(() =>
     Services.goals.assignBudget(goalsState.openId, Number(form.elements.budget_id.value))
   );
+});
+
+onShow("goals", () => {
+  goalsState.openId = null; // always land on the list
+  loadGoals();
+});
+onSignOut(() => {
+  goalsPage.reset();
+  goalsState = freshGoalsState();
+  $("goal-detail").replaceChildren();
 });

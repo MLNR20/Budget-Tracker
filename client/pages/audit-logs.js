@@ -1,3 +1,9 @@
+import { Services } from "../api/services.js";
+import { createReadOnlyTable } from "../components/read-only-table.js";
+import { $, escapeHtml } from "../core/dom.js";
+import { onShow, onSignOut } from "../core/views.js";
+import { badge, searchControl, utcDate } from "./shared.js";
+
 /* The Audit logs page. */
 
 /* --------------------------- audit logs --------------------------- */
@@ -54,3 +60,6 @@ const auditPage = createReadOnlyTable($("view-audit"), {
   controls: [searchControl("Search requests")],
   emptyText: "Nothing has been recorded yet.",
 });
+
+onShow("audit", () => auditPage.load());
+onSignOut(() => auditPage.reset());

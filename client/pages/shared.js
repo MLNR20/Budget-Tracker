@@ -1,3 +1,6 @@
+import { Services } from "../api/services.js";
+import { escapeHtml, money, saveFile } from "../core/dom.js";
+
 /* Constants, formatting and form fields used by several pages. */
 
 /* ---------------------------- shared ------------------------------ */
@@ -7,32 +10,32 @@ const TYPE_OPTIONS = [
   { value: "expense", label: "Expense" },
   { value: "income", label: "Income" },
 ];
-const TYPE_FILTER = {
+export const TYPE_FILTER = {
   name: "type",
   type: "select",
   label: "Type",
   options: [{ value: "", label: "All types" }, ...TYPE_OPTIONS],
 };
-const searchControl = (label) => ({ name: "search", type: "search", label });
+export const searchControl = (label) => ({ name: "search", type: "search", label });
 
 // "2026-07-01" -> a local Date (avoids new Date("2026-07-01") parsing it as UTC midnight)
 function isoToDate(iso) {
   const [y, m, d] = iso.split("-").map(Number);
   return new Date(y, m - 1, d);
 }
-const formatDay = (iso) =>
+export const formatDay = (iso) =>
   isoToDate(iso).toLocaleDateString("en-PH", { year: "numeric", month: "short", day: "numeric" });
 
-function todayIso() {
+export function todayIso() {
   const d = new Date();
   const pad = (n) => String(n).padStart(2, "0");
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 }
 
-const cents = (n) => Math.round(n * 100) / 100;
+export const cents = (n) => Math.round(n * 100) / 100;
 
 // The API's timestamps are UTC, but SQLite returns them without saying so.
-const utcDate = (iso) => new Date(/Z|[+-]\d\d:\d\d$/.test(iso) ? iso : `${iso}Z`);
+export const utcDate = (iso) => new Date(/Z|[+-]\d\d:\d\d$/.test(iso) ? iso : `${iso}Z`);
 
 const BADGE_COLORS = {
   blue: "bg-blue-50 text-blue-600",
@@ -41,19 +44,19 @@ const BADGE_COLORS = {
   red: "bg-red-50 text-red-700",
   gray: "bg-slate-100 text-slate-600",
 };
-const badge = (text, color = "blue") =>
+export const badge = (text, color = "blue") =>
   `<span class="whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-medium ${BADGE_COLORS[color]}">${escapeHtml(text)}</span>`;
 
-function signedAmount(row) {
+export function signedAmount(row) {
   const income = row.type === "income";
   return `<span class="whitespace-nowrap font-medium ${income ? "text-emerald-600" : "text-red-600"}">${income ? "+" : "-"}${money(row.amount)}</span>`;
 }
 
-const iconTile = (icon, size = "size-9") =>
+export const iconTile = (icon, size = "size-9") =>
   `<span class="flex ${size} shrink-0 items-center justify-center rounded-lg bg-blue-50 text-blue-600"><i class="bi bi-${icon}"></i></span>`;
 
 // Form fields used by more than one page.
-const amountField = (value, extra = {}) => ({
+export const amountField = (value, extra = {}) => ({
   name: "amount",
   label: "Amount",
   type: "number",
@@ -68,7 +71,7 @@ const amountField = (value, extra = {}) => ({
 });
 
 // A card's balance: zero or more.
-const balanceField = (value = "0.00") => ({
+export const balanceField = (value = "0.00") => ({
   name: "balance",
   label: "Balance",
   type: "number",
@@ -81,7 +84,7 @@ const balanceField = (value = "0.00") => ({
   value,
 });
 
-const descriptionField = (value, placeholder) => ({
+export const descriptionField = (value, placeholder) => ({
   name: "description",
   label: "Description",
   maxLength: 200,
@@ -92,7 +95,7 @@ const descriptionField = (value, placeholder) => ({
   span: "sm:col-span-2",
 });
 
-const typeField = (value = "expense") => ({
+export const typeField = (value = "expense") => ({
   name: "type",
   label: "Type",
   type: "select",
@@ -100,10 +103,40 @@ const typeField = (value = "expense") => ({
   value,
 });
 
-const categoryField = (value = CATEGORIES[0]) => ({
+export const categoryField = (value = CATEGORIES[0]) => ({
   name: "category",
   label: "Category",
   type: "select",
   options: [...new Set([...CATEGORIES, value])], // keep a custom category when editing
   value,
 });
+
+export const EMAIL_PATTERN = /^\S+@\S+\.\S+$/;
+
+// Downloads the whole list (not just the page on screen) with the table's search and sort.
+async function downloadList(list, format, { search, sort_by, sort_dir, date_from }) {
+  const file = await Services.reports.list(list, format, {
+    search,
+    sort_by,
+    sort_dir,
+    date_from,
+    tz_offset_minutes: -new Date().getTimezoneOffset(),
+  });
+  saveFile(file, `${list}-${todayIso()}.${format}`);
+}
+
+// One "Export" dropdown holding both file types; `list` is "accounts", "roles" or "expenses".
+export const exportActions = (list) => [
+  {
+    label: "Export",
+    icon: "download",
+    items: [
+      { format: "pdf", label: "Print PDF", icon: "printer" },
+      { format: "csv", label: "Export CSV", icon: "filetype-csv" },
+    ].map(({ format, label, icon }) => ({
+      label,
+      icon,
+      onClick: (page) => downloadList(list, format, page.table.lastQuery()),
+    })),
+  },
+];
