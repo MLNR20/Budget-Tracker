@@ -54,7 +54,7 @@ const isSelf = (row) => row?.id === currentUser.id;
 
 const accountsPage = createCrudPage($("view-accounts"), {
   title: "User management",
-  description: "Add people, change their details and assign their role. Deleting an account stops it signing in; its data is kept.",
+  description: "Add, edit and remove people and their roles.",
   addLabel: "New user",
   service: Services.accounts,
   headerActions: exportActions("accounts"),

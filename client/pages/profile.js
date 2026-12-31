@@ -33,10 +33,8 @@ async function loadProfile() {
     return;
   }
 
-  view.innerHTML = `
-    <div class="page">
-      <section class="panel">
-        <div data-part="header"></div>
+  const { panel } = createPage(view, { title: "Profile", description: "Your account details and password." });
+  panel.innerHTML = `
         <div data-part="summary" class="mb-6 flex items-center gap-4 rounded-xl bg-slate-50 p-4"></div>
         <p data-part="info" class="mb-4 hidden rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-700" role="status"></p>
         <div class="grid gap-8 lg:grid-cols-2">
@@ -54,16 +52,13 @@ async function loadProfile() {
             <p data-part="google-text" class="mb-4 text-sm text-slate-500"></p>
             <div data-part="google"></div>
           </div>
-        </div>
-      </section>
-    </div>`;
+        </div>`;
   const part = (name) => view.querySelector(`[data-part="${name}"]`);
   const showInfo = (message) => {
     part("info").textContent = message;
     part("info").classList.toggle("hidden", !message);
   };
 
-  createPageHeader(part("header"), { title: "Profile", description: "Your account details and password." });
   part("summary").innerHTML = profileSummaryHtml(currentUser);
   // Only offered when the server has Firebase settings.
   function showGoogle() {

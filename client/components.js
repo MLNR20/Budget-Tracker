@@ -673,19 +673,18 @@ function createDataTable(host, config) {
       searchDelay: 300,
       pageLength: size,
       displayStart: position ? (position.page - 1) * size : 0,
-      lengthMenu: [pageSizes, pageSizes.map((n) => `${n} per page`)],
+      lengthMenu: pageSizes,
       drawCallback: afterDraw,
+      // As on datatables.net: "entries per page" (and any filters) left, the search box right.
       layout: {
-        topStart: null,
-        topEnd: null,
-        top: [...(search ? ["search"] : []), "pageLength", ...filterControls.map(filterSelect)],
+        topStart: ["pageLength", ...filterControls.map(filterSelect)],
+        topEnd: search ? "search" : null,
         bottomStart: "info",
         bottomEnd: { paging: { firstLast: false } },
       },
       language: {
-        search: "",
-        searchPlaceholder: search?.label || "",
-        lengthMenu: "_MENU_",
+        search: "Search:",
+        lengthMenu: "_MENU_ entries per page",
         info: "Showing _START_–_END_ of _TOTAL_",
         infoEmpty: "",
         infoFiltered: "",
@@ -698,7 +697,6 @@ function createDataTable(host, config) {
       },
     });
     host.querySelector(".dt-search input")?.setAttribute("aria-label", search.label);
-    host.querySelector(".dt-length select")?.setAttribute("aria-label", "Items per page");
   }
 
   function showFilterValues() {
@@ -786,14 +784,10 @@ function createDataTable(host, config) {
  * deleted and get a restore button instead (when `restore` is given).
  */
 function createReadOnlyTable(host, { title, description, softDelete, onPrint, ...tableConfig }) {
-  host.innerHTML = `
-    <div class="page">
-      <section class="panel">
-        <div data-part="header"></div>
-        <p data-part="error" class="mb-4 hidden rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700" role="alert"></p>
-        <div data-part="table"></div>
-      </section>
-    </div>`;
+  const { header, panel } = createPage(host, { title, description });
+  panel.innerHTML = `
+    <p data-part="error" class="mb-4 hidden rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700" role="alert"></p>
+    <div data-part="table"></div>`;
   const part = (name) => host.querySelector(`[data-part="${name}"]`);
 
   function showError(message) {
@@ -852,8 +846,6 @@ function createReadOnlyTable(host, { title, description, softDelete, onPrint, ..
         ]
       : [],
   });
-  const header = createPageHeader(part("header"), { title, description });
-
   if (onPrint) {
     const button = header.addButton({
       label: "Print PDF",
@@ -948,11 +940,29 @@ function createPageHeader(host, { title, description }) {
 }
 
 /* ------------------------------------------------------------------ */
+/* Page layout: the page header above a card holding the content       */
+/* ------------------------------------------------------------------ */
+
+/*
+ * createPage(host, { title, description })
+ * Fills `host` with a page whose title, subheader and buttons sit above the card, not in it.
+ * Returns { header, panel }: add buttons with header.addButton(), put the content in `panel`.
+ */
+function createPage(host, { title, description }) {
+  const page = element("div", { className: "page" });
+  const top = element("div", { className: "page-header" });
+  const panel = element("section", { className: "panel" });
+  page.append(top, panel);
+  host.replaceChildren(page);
+  return { header: createPageHeader(top, { title, description }), panel };
+}
+
+/* ------------------------------------------------------------------ */
 /* CRUD page template                                                  */
 /* ------------------------------------------------------------------ */
 
 /*
- * One layout for every list page: a card holding the page header (with the "New …" button),
+ * One layout for every list page: the page header (with the "New …" button) above a card holding
  * the data table and its pager. The add/edit form opens in a modal.
  *
  * createCrudPage(host, {
@@ -972,16 +982,12 @@ function createPageHeader(host, { title, description }) {
  * })
  */
 function createCrudPage(host, config) {
-  host.innerHTML = `
-    <div class="page">
-      <section class="panel">
-        <div data-part="header"></div>
-        <p data-part="error" class="mb-4 hidden rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700" role="alert"></p>
-        <p data-part="info" class="mb-4 hidden rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-700" role="status"></p>
-        <dialog data-part="form" class="m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] overflow-y-auto rounded-2xl bg-white p-6 text-slate-800 shadow-xl backdrop:bg-slate-900/40"></dialog>
-        <div data-part="table"></div>
-      </section>
-    </div>`;
+  const { header, panel } = createPage(host, config);
+  panel.innerHTML = `
+    <p data-part="error" class="mb-4 hidden rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700" role="alert"></p>
+    <p data-part="info" class="mb-4 hidden rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-700" role="status"></p>
+    <dialog data-part="form" class="m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] overflow-y-auto rounded-2xl bg-white p-6 text-slate-800 shadow-xl backdrop:bg-slate-900/40"></dialog>
+    <div data-part="table"></div>`;
   const part = (name) => host.querySelector(`[data-part="${name}"]`);
 
   let editingId = null;
@@ -1103,7 +1109,6 @@ function createCrudPage(host, config) {
     ],
   });
 
-  const header = createPageHeader(part("header"), config);
   for (const action of config.headerActions || []) {
     const button = header.addButton({ ...action, onClick: () => run(() => action.onClick(page)) });
     if (action.needs) button.dataset.needs = action.needs;

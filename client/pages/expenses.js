@@ -5,18 +5,23 @@
 const EXPENSE_USERS = { value: "", label: "All users" };
 const EXPENSE_CATEGORIES = { value: "", label: "All categories" };
 
-$("view-expenses").innerHTML = `
-  <div class="page space-y-4">
-    <div data-part="totals" class="grid gap-4 sm:grid-cols-3"></div>
-    <div data-part="list"></div>
-  </div>`;
+const expensePage = createPage($("view-expenses"), {
+  title: "Expenses",
+  description: "Every user's expenses, newest first.",
+});
+expensePage.panel.innerHTML = `
+  <p data-part="error" class="mb-4 hidden rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700" role="alert"></p>
+  <div data-part="table"></div>`;
+// The totals sit between the page header and the table's card.
+const expenseTotals = element("div", { className: "mb-4 grid gap-4 sm:grid-cols-3" });
+expensePage.panel.before(expenseTotals);
 
-const expensePart = (name) => $("view-expenses").querySelector(`[data-part="${name}"]`);
+const expensePart = (name) => expensePage.panel.querySelector(`[data-part="${name}"]`);
 
 const expenseCards = {
-  total: createStatCard(expensePart("totals"), { label: "Total spent", icon: "cash-stack", tone: "red" }),
-  month: createStatCard(expensePart("totals"), { label: "Spent this month", icon: "calendar3" }),
-  count: createStatCard(expensePart("totals"), { label: "Expenses recorded", icon: "receipt" }),
+  total: createStatCard(expenseTotals, { label: "Total spent", icon: "cash-stack", tone: "red" }),
+  month: createStatCard(expenseTotals, { label: "Spent this month", icon: "calendar3" }),
+  count: createStatCard(expenseTotals, { label: "Expenses recorded", icon: "receipt" }),
 };
 
 // The table's filters, filled from the summary once it arrives.
@@ -26,49 +31,33 @@ const expenseControls = [
   { name: "category", type: "select", label: "Category", options: [EXPENSE_CATEGORIES] },
 ];
 
-const expenseTable = createDataTable(
-  (() => {
-    const list = expensePart("list");
-    list.innerHTML = `
-      <section class="panel">
-        <div data-part="header"></div>
-        <p data-part="error" class="mb-4 hidden rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700" role="alert"></p>
-        <div data-part="table"></div>
-      </section>`;
-    createPageHeader(expensePart("header"), {
-      title: "Expenses",
-      description: "Every user's expenses, newest first.",
-    });
-    return expensePart("table");
-  })(),
-  {
-    fetchPage: Services.expenses.page,
-    onError: showExpensesError,
-    columns: [
-      {
-        label: "Date",
-        sortKey: "date",
-        render: (e) => `<span class="whitespace-nowrap text-slate-500">${utcDate(e.date_created).toLocaleDateString()}</span>`,
-      },
-      {
-        label: "User",
-        render: (e) =>
-          `<span class="font-medium">${escapeHtml(e.user_name)}</span><span class="block text-xs text-slate-500">${escapeHtml(e.user_email)}</span>`,
-      },
-      { label: "Description", sortKey: "description", render: (e) => escapeHtml(e.description) },
-      { label: "Category", sortKey: "category", render: (e) => badge(e.category) },
-      {
-        label: "Amount",
-        sortKey: "amount",
-        align: "right",
-        render: (e) => `<span class="whitespace-nowrap font-medium text-red-600">${money(e.amount)}</span>`,
-      },
-    ],
-    controls: expenseControls,
-    pageSizes: [10, 25, 50],
-    emptyText: "No expenses have been recorded yet.",
-  }
-);
+const expenseTable = createDataTable(expensePart("table"), {
+  fetchPage: Services.expenses.page,
+  onError: showExpensesError,
+  columns: [
+    {
+      label: "Date",
+      sortKey: "date",
+      render: (e) => `<span class="whitespace-nowrap text-slate-500">${utcDate(e.date_created).toLocaleDateString()}</span>`,
+    },
+    {
+      label: "User",
+      render: (e) =>
+        `<span class="font-medium">${escapeHtml(e.user_name)}</span><span class="block text-xs text-slate-500">${escapeHtml(e.user_email)}</span>`,
+    },
+    { label: "Description", sortKey: "description", render: (e) => escapeHtml(e.description) },
+    { label: "Category", sortKey: "category", render: (e) => badge(e.category) },
+    {
+      label: "Amount",
+      sortKey: "amount",
+      align: "right",
+      render: (e) => `<span class="whitespace-nowrap font-medium text-red-600">${money(e.amount)}</span>`,
+    },
+  ],
+  controls: expenseControls,
+  pageSizes: [10, 25, 50],
+  emptyText: "No expenses have been recorded yet.",
+});
 
 function showExpensesError(message) {
   expensePart("error").textContent = message;

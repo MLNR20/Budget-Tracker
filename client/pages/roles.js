@@ -75,7 +75,7 @@ const BUILT_IN_ROLES = ["Admin", "User"]; // the server refuses to rename or del
 
 const rolesPage = createCrudPage($("view-roles"), {
   title: "Roles",
-  description: "Create roles and choose what each can do on every page. Assign them under Users. Deleted roles can be restored.",
+  description: "Create roles and choose what each can do.",
   addLabel: "New role",
   service: Services.roles,
   showNew: "last",

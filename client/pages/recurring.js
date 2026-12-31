@@ -34,8 +34,7 @@ function ruleStatus(rule) {
 
 const recurringPage = createCrudPage($("view-recurring"), {
   title: "Recurring",
-  description:
-    "Set up a bill or income once. It's added to your transactions every period, and anything that came due while you were away is added the next time you open the app.",
+  description: "Bills and income that are added automatically.",
   addLabel: "New recurring",
   permission: "recurring",
   service: Services.recurring,

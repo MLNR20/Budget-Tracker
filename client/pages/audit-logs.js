@@ -27,7 +27,7 @@ function auditDetails({ query, body }) {
 
 const auditPage = createReadOnlyTable($("view-audit"), {
   title: "Audit logs",
-  description: "Who viewed and changed what, including sign-ins and password requests. Newest first.",
+  description: "Who viewed and changed what, newest first.",
   fetchPage: Services.auditLogs.page,
   columns: [
     {

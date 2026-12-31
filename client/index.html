@@ -39,10 +39,11 @@
       .dt-layout-row:first-child:not(.dt-layout-table) { @apply mb-4; }
       .dt-layout-row:not(.dt-layout-table) > .dt-layout-cell { @apply flex flex-wrap items-center gap-3; }
       .dt-layout-row > .dt-layout-full { @apply w-full; }
-      .dt-search { @apply min-w-40 flex-1; }
-      .dt-search label, .dt-length label { @apply sr-only; }
-      .dt-search input { @apply w-full rounded-lg border border-slate-300 bg-white px-3 py-2 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-200; }
-      .dt-length select { @apply rounded-lg border border-slate-300 bg-white px-3 py-2 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-200; }
+      .dt-search, .dt-length { @apply flex items-center gap-2; }
+      .dt-layout-row > .dt-layout-cell { @apply min-w-0 max-w-full; } /* a long option can't widen the card */
+      .dt-layout-row > .dt-layout-end { @apply ml-auto; }
+      .dt-search input { @apply w-56 max-w-full rounded-md border border-slate-300 bg-white px-3 py-1.5 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-200; }
+      .dt-length select { @apply rounded-md border border-slate-300 bg-white px-2 py-1.5 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-200; }
       .dt-layout-table > .dt-layout-cell { @apply overflow-x-auto rounded-lg; }
       table.dataTable { @apply w-full text-left; }
       table.dataTable thead { @apply bg-slate-100 text-slate-600; }
@@ -73,14 +74,16 @@
     /* Edge draws its own reveal button; ours is the only eye. */
     input::-ms-reveal { display: none; }
 
-    /* A page made of one panel is as tall as the screen (less the p-6 above and below it). */
-    main .page > .panel:only-child { min-height: calc(100dvh - 6.5rem); } /* and the 3.5rem top bar */
+    /* A page with a header is as tall as the screen, its card taking what the header leaves. */
+    /* 6.5rem: the p-6 above and below the page, and the 3.5rem top bar. */
+    main .page:has(> .page-header) { display: flex; flex-direction: column; min-height: calc(100dvh - 6.5rem); }
+    main .page:has(> .page-header) > .panel { flex: 1; }
   </style>
 
   <!-- Icons only (Bootstrap Icons font) -->
   <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet" />
 </head>
-<body class="bg-slate-100 font-sans text-slate-800 antialiased">
+<body class="bg-slate-50 font-sans text-slate-800 antialiased">
 
   <!-- ============ Login / register ============ -->
   <div id="auth-view" class="hidden">

@@ -7,7 +7,7 @@ const thenRefreshAccess = (change) => async (id) => {
 
 const pagesPage = createReadOnlyTable($("view-pages"), {
   title: "Pages",
-  description: "Every page of the app, and how often it is opened. A deleted page is hidden from everyone; its data is kept.",
+  description: "Every page of the app and how often it's opened.",
   fetchPage: Services.pages.page,
   columns: [
     { label: "Page", sortKey: "name", render: (p) => `<span class="font-medium">${escapeHtml(p.name)}</span>` },
