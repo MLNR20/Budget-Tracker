@@ -978,24 +978,24 @@ function createBreadcrumbs(view, title) {
 }
 
 /* ------------------------------------------------------------------ */
-/* Page layout: breadcrumbs, then a card with the header and content   */
+/* Page layout: breadcrumbs, the page header, then a card of content   */
 /* ------------------------------------------------------------------ */
 
 /*
  * createPage(host, { title, description })
- * Fills `host` (in a "view-..." section) with a page: breadcrumbs, then a card with the title,
- * subheader and buttons at the top.
+ * Fills `host` (in a "view-..." section) with a page: breadcrumbs, the title, subheader and
+ * buttons, then the card.
  * Returns { header, body, panel }: add buttons with header.addButton(), put the content in
- * `body`, and anything that belongs above the card before `panel`.
+ * `body` (the card, also `panel`), and anything else that belongs above the card before `panel`.
  */
 function createPage(host, { title, description }) {
   const page = element("div", { className: "page page-layout" });
-  const panel = element("section", { className: "panel" });
   const top = element("div");
+  const panel = element("section", { className: "panel" });
   const body = element("div");
-  panel.append(top, body);
+  panel.append(body);
   const view = host.closest('[id^="view-"]')?.id.slice("view-".length);
-  page.append(createBreadcrumbs(view, title), panel);
+  page.append(createBreadcrumbs(view, title), top, panel);
   host.replaceChildren(page);
   return { header: createPageHeader(top, { title, description }), body, panel };
 }
@@ -1005,7 +1005,7 @@ function createPage(host, { title, description }) {
 /* ------------------------------------------------------------------ */
 
 /*
- * One layout for every list page: a card holding the page header (with the "New …" button),
+ * One layout for every list page: the page header (with the "New …" button) above a card holding
  * the data table and its pager. The add/edit form opens in a modal.
  *
  * createCrudPage(host, {
