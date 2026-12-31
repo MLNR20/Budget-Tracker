@@ -398,6 +398,8 @@ function renderGoalDetail(goal) {
   mountExpenseForm(part("expense-form"), goal);
   mountExpenseTable(part("expense-table"), goal);
   mountGoalEditForm(part("edit-form"), goal);
+  const picker = $("goal-detail").querySelector('[data-form="assign-budget"] select');
+  if (picker) makeTypeable(picker);
 
   $("goals-list-view").classList.add("hidden");
   $("goal-detail").classList.remove("hidden");

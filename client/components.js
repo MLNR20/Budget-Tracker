@@ -228,6 +228,7 @@ function createDynamicForm(host, config) {
     form.append(heading, grid);
   }
   host.replaceChildren(form);
+  form.querySelectorAll("select").forEach((select) => makeTypeable(select));
 
   function read({ field, input }) {
     if (field.type === "icons") return input.querySelector("input:checked")?.value || "";
@@ -483,6 +484,7 @@ function renderPager(host, { page, pages, total, page_size, pageSizes, compact, 
   right.append(size, nav);
   bar.append(right);
   host.append(bar);
+  makeTypeable(size, { inputClass: "input pr-8", wrapperClass: "relative w-36" });
   if (focused) host.querySelector(`[data-pager="${focused}"]:enabled`)?.focus();
 }
 
@@ -543,15 +545,17 @@ function pageOfArray(items, { page, page_size }) {
 let comboboxCount = 0;
 
 /*
- * createCombobox({ label, options, value, onChange(value) })
- * -> { element, value (get/set), setOptions(list) }
+ * createCombobox({ label, options, value, onChange(value), inputClass, wrapperClass })
+ * -> { element, input, value (get/set), setOptions(list) }
  * Typing narrows the list; only a listed option can be chosen. Arrows move, Enter chooses,
  * Escape gives up. Emptying the box chooses the "" (All …) option, if there is one.
  */
-function createCombobox({ label, options = [], value = "", onChange }) {
+function createCombobox({
+  label, options = [], value = "", onChange, inputClass = "combobox-input", wrapperClass = "relative max-w-full",
+}) {
   const id = `combobox-${++comboboxCount}`;
-  const wrapper = element("div", { className: "relative max-w-full" });
-  const input = element("input", { type: "text", className: "combobox-input", autocomplete: "off", spellcheck: false });
+  const wrapper = element("div", { className: wrapperClass });
+  const input = element("input", { type: "text", className: inputClass, autocomplete: "off", spellcheck: false });
   const arrow = element("i", { className: "bi bi-chevron-down pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs text-slate-500" });
   const list = element("ul", { className: "combobox-list hidden", id });
   for (const [name, text] of Object.entries({ role: "combobox", "aria-label": label, "aria-expanded": "false", "aria-controls": id, "aria-autocomplete": "list" })) {
@@ -573,6 +577,21 @@ function createCombobox({ label, options = [], value = "", onChange }) {
     input.value = current()?.label ?? "";
   };
   const isOpen = () => !list.classList.contains("hidden");
+  let following = null; // stops following the box, while the list is open
+
+  // Placed against the window, so a popup or scrolling area around the box can't cut the list off.
+  // It opens upwards when there is more room there.
+  function place() {
+    const box = input.getBoundingClientRect();
+    const below = window.innerHeight - box.bottom - 12;
+    const above = box.top - 12;
+    const upwards = below < Math.min(240, list.scrollHeight) && above > below;
+    list.style.minWidth = `${box.width}px`;
+    list.style.maxHeight = `${Math.min(240, upwards ? above : below)}px`;
+    list.style.top = upwards ? "auto" : `${box.bottom + 4}px`;
+    list.style.bottom = upwards ? `${window.innerHeight - box.top + 4}px` : "auto";
+    list.style.left = `${Math.max(8, Math.min(box.left, window.innerWidth - list.offsetWidth - 8))}px`;
+  }
 
   function highlight(index) {
     active = shown.length ? (index + shown.length) % shown.length : -1;
@@ -601,10 +620,19 @@ function createCombobox({ label, options = [], value = "", onChange }) {
     if (!shown.length) list.append(element("li", { className: "px-3 py-1.5 text-slate-500", text: "No matches" }));
     list.classList.remove("hidden");
     input.setAttribute("aria-expanded", "true");
+    place();
+    if (!following) {
+      following = new AbortController();
+      const options = { capture: true, signal: following.signal };
+      window.addEventListener("scroll", (e) => e.target !== list && place(), options);
+      window.addEventListener("resize", place, options);
+    }
     highlight(wanted ? 0 : Math.max(0, shown.findIndex((o) => String(o.value) === chosen)));
   }
 
   function close() {
+    following?.abort();
+    following = null;
     list.classList.add("hidden");
     input.setAttribute("aria-expanded", "false");
     input.removeAttribute("aria-activedescendant");
@@ -623,9 +651,15 @@ function createCombobox({ label, options = [], value = "", onChange }) {
     input.select();
     open();
   };
-  input.addEventListener("focus", openAll);
+  // Tabbing or a form focusing it only selects the text; a click, typing or an arrow opens the list.
+  input.addEventListener("focus", () => input.select());
   input.addEventListener("click", () => !isOpen() && openAll());
-  input.addEventListener("input", () => open(input.value));
+  // What is typed here is a search, not a value: surrounding forms mustn't treat it as a change.
+  input.addEventListener("change", (e) => e.stopPropagation());
+  input.addEventListener("input", (e) => {
+    e.stopPropagation();
+    open(input.value);
+  });
   input.addEventListener("keydown", (e) => {
     if (e.key === "ArrowDown" || e.key === "ArrowUp") {
       e.preventDefault();
@@ -635,7 +669,8 @@ function createCombobox({ label, options = [], value = "", onChange }) {
       e.preventDefault();
       if (shown[active]) choose(shown[active]);
     } else if (e.key === "Escape" && isOpen()) {
-      e.preventDefault();
+      e.preventDefault(); // close the list only, not the popup around it
+      e.stopPropagation();
       close();
     }
   });
@@ -649,6 +684,7 @@ function createCombobox({ label, options = [], value = "", onChange }) {
   showChosen();
   return {
     element: wrapper,
+    input,
     get value() {
       return chosen;
     },
@@ -663,6 +699,73 @@ function createCombobox({ label, options = [], value = "", onChange }) {
     },
   };
 }
+
+/*
+ * Makes an ordinary <select> typeable. The select stays in the page, hidden, and still holds the
+ * value: code keeps reading and setting it, and it still fires "input" and "change".
+ */
+const selectValue = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value");
+
+function makeTypeable(select, { inputClass = "input pr-8 disabled:bg-slate-100 disabled:text-slate-500", wrapperClass = "relative min-w-0 w-full" } = {}) {
+  if (select.syncCombobox) return;
+  const listed = () => [...select.options].map((o) => ({ value: o.value, label: o.text }));
+  const label = select.labels?.[0];
+  const box = createCombobox({
+    label: select.getAttribute("aria-label") || label?.textContent.trim() || "",
+    options: listed(),
+    value: select.value,
+    inputClass,
+    wrapperClass,
+    onChange: (value) => {
+      select.value = value;
+      select.dispatchEvent(new Event("input", { bubbles: true }));
+      select.dispatchEvent(new Event("change", { bubbles: true }));
+    },
+  });
+  if (label) {
+    box.input.id = `combobox-for-${++comboboxCount}`;
+    label.htmlFor = box.input.id;
+  }
+  if (select.dataset.pager) box.input.dataset.pager = select.dataset.pager; // keeps the pager's focus
+  select.after(box.element);
+  select.classList.add("hidden");
+
+  // Follow whatever is done to the select: its value, options, disabled and error states.
+  function syncValue() {
+    box.value = select.value;
+  }
+  function syncState() {
+    box.input.disabled = select.disabled;
+    box.input.classList.toggle("border-red-500", select.classList.contains("border-red-500"));
+    for (const name of ["aria-invalid", "aria-describedby"]) {
+      if (select.hasAttribute(name)) box.input.setAttribute(name, select.getAttribute(name));
+      else box.input.removeAttribute(name);
+    }
+  }
+  select.syncCombobox = () => {
+    box.setOptions(listed());
+    syncValue();
+    syncState();
+  };
+  Object.defineProperty(select, "value", {
+    configurable: true,
+    get: () => selectValue.get.call(select),
+    set: (next) => {
+      selectValue.set.call(select, next);
+      syncValue();
+    },
+  });
+  select.focus = (options) => box.input.focus(options);
+  new MutationObserver(select.syncCombobox).observe(select, { childList: true, subtree: true, attributes: true });
+  syncState();
+}
+
+// A form's reset() puts its selects back without telling anyone.
+document.addEventListener(
+  "reset",
+  (e) => setTimeout(() => e.target.querySelectorAll("select").forEach((select) => select.syncCombobox?.())),
+  true
+);
 
 /* ------------------------------------------------------------------ */
 /* Data table: the DataTables library, fed one page at a time          */
@@ -855,6 +958,8 @@ function createDataTable(host, config) {
       },
     });
     host.querySelector(".dt-search input")?.setAttribute("aria-label", search.label);
+    const length = host.querySelector(".dt-length select");
+    if (length) makeTypeable(length, { inputClass: "table-control w-20 pl-3 pr-8", wrapperClass: "relative" });
   }
 
   function showFilterValues() {

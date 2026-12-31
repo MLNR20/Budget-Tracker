@@ -653,6 +653,7 @@ async function loadCharts() {
   }
 }
 
+document.querySelectorAll("#chart-filters select").forEach((select) => makeTypeable(select));
 $("chart-filters").addEventListener("change", loadCharts);
 $("chart-filters").addEventListener("submit", (e) => e.preventDefault());
 $("filter-reset").addEventListener("click", () => {
