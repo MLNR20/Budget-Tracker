@@ -64,6 +64,7 @@
       table.dataTable th { @apply font-medium; }
       table.dataTable tbody tr + tr { @apply border-t border-slate-100; }
       table.dataTable .cell-end { @apply text-right; }
+      table.dataTable .cell-number { @apply w-px whitespace-nowrap text-left text-slate-500 tabular-nums; }
       table.dataTable .cell-actions { @apply whitespace-nowrap pl-0 text-right xl:pl-0; }
       table.dataTable td.dt-empty { @apply py-8 text-center text-slate-500; }
       /* sortable headings */
@@ -208,10 +209,11 @@
         <!-- Phones: no rail. The sidebar is off screen until opened, then slides over the page. -->
         <!-- As tall as the top bar, so their lower borders form one line. -->
         <div class="flex h-14 shrink-0 items-center justify-between border-b border-slate-200 px-4 md:group-data-[collapsed=true]:justify-center">
-          <span class="flex items-center gap-2 whitespace-nowrap font-semibold text-blue-600">
+          <button id="brand-home" type="button" title="Go to the Dashboard"
+            class="flex items-center gap-2 whitespace-nowrap rounded-lg font-semibold text-blue-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-300">
             <img src="favicon.svg" alt="" class="size-8" />
-            <span class="group-data-[collapsed=true]:hidden">Budget Tracker</span>
-          </span>
+            <span class="group-data-[collapsed=true]:sr-only">Budget Tracker</span>
+          </button>
           <button id="sidebar-close" type="button" class="btn-icon md:hidden" aria-label="Close menu">
             <i class="bi bi-x-lg"></i>
           </button>
@@ -223,6 +225,11 @@
             class="nav-item flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium group-data-[collapsed=true]:justify-center">
             <i class="bi bi-speedometer2 text-base"></i>
             <span class="group-data-[collapsed=true]:hidden">Dashboard</span>
+          </button>
+          <button type="button" data-view="analytics" title="Analytics"
+            class="nav-item flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium group-data-[collapsed=true]:justify-center">
+            <i class="bi bi-bar-chart-line text-base"></i>
+            <span class="group-data-[collapsed=true]:hidden">Analytics</span>
           </button>
           <p class="nav-label">Money</p>
           <button type="button" data-view="transactions" title="Transactions"
@@ -332,7 +339,7 @@
         <div class="w-full px-10 py-0">
 
           <!-- Dashboard -->
-          <section id="view-dashboard" class="hidden">
+          <section id="view-dashboard" class="hidden py-10">
             <h2 class="mb-4 text-2xl font-semibold">Dashboard</h2>
 
             <!-- Balance, income and expenses: stat cards added by pages/dashboard.js -->
@@ -391,15 +398,15 @@
               <p id="charts-error" class="mb-4 hidden rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700" role="alert"></p>
 
               <div class="grid gap-4 lg:grid-cols-2">
-                <div class="panel">
+                <div class="panel min-w-0">
                   <h4 class="mb-3 text-sm font-medium text-slate-500">By category (pie)</h4>
                   <div class="relative h-64"><canvas id="chart-pie" aria-label="Pie chart by category" role="img"></canvas></div>
                 </div>
-                <div class="panel">
+                <div class="panel min-w-0">
                   <h4 class="mb-3 text-sm font-medium text-slate-500">By category (bar)</h4>
                   <div class="relative h-64"><canvas id="chart-bar" aria-label="Bar chart by category" role="img"></canvas></div>
                 </div>
-                <div class="panel lg:col-span-2">
+                <div class="panel min-w-0 lg:col-span-2">
                   <h4 id="line-title" class="mb-3 text-sm font-medium text-slate-500">Expenses over time</h4>
                   <div class="relative h-64"><canvas id="chart-line" aria-label="Line chart over time" role="img"></canvas></div>
                 </div>
@@ -427,6 +434,7 @@
           <section id="view-recurring" class="hidden"></section>
           <section id="view-budgets" class="hidden"></section>
           <section id="view-profile" class="hidden"></section>
+          <section id="view-analytics" class="hidden"></section>
           <section id="view-expenses" class="hidden"></section>
           <section id="view-roles" class="hidden"></section>
           <section id="view-accounts" class="hidden"></section>
@@ -470,6 +478,7 @@
   <script src="pages/page-access.js"></script>
   <script src="pages/audit-logs.js"></script>
   <script src="pages/expenses.js"></script>
+  <script src="pages/analytics.js"></script>
   <script src="pages/start.js"></script>
 </body>
 </html>

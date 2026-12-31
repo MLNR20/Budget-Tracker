@@ -13,6 +13,7 @@ function resetPages() {
   pagesPage.reset();
   auditPage.reset();
   resetExpenses();
+  resetAnalytics();
   clearToasts();
   dashboardCards.reset();
   $("dashboard-cards").replaceChildren();

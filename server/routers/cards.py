@@ -28,7 +28,7 @@ def list_cards(
 
 @router.get(
     "/paged", response_model=Page[CardWithBudget],
-    dependencies=[allow("cards:view", "dashboard:view")],
+    dependencies=[allow("cards:view", "dashboard:view", "analytics:view")],
 )
 def page_cards(
     current_user: CurrentUser, service: CardSvc, paging: Paging, budget_id: int | None = None

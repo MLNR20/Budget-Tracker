@@ -25,6 +25,7 @@ class PageSpec:
 
 PAGES: tuple[PageSpec, ...] = (
     PageSpec("dashboard", "Dashboard", actions=("view", "delete")),
+    PageSpec("analytics", "Analytics", actions=("view",)),
     PageSpec("transactions", "Transactions"),
     PageSpec("recurring", "Recurring"),
     PageSpec("budgets", "Budgets"),

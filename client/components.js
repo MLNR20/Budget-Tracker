@@ -809,6 +809,7 @@ function createDataTable(host, config) {
   const comboboxes = new Map(); // the filter dropdowns of the table on screen, by name
   let filters = {}; // chosen values of the filter dropdowns
   let rows = [];
+  let before = 0; // rows on earlier pages, so the numbering carries on
   let query = {}; // what was last asked of the server
   let failed = false;
   let jumpTo = null; // a page to ask for instead of the one DataTables is on
@@ -835,6 +836,14 @@ function createDataTable(host, config) {
       className: column.align === "right" ? "cell-end" : "",
       render: (_data, _type, row) => column.render(row),
     }));
+    // Every table counts its rows 1, 2, 3… across pages.
+    result.unshift({
+      title: "#",
+      data: null,
+      orderable: false,
+      className: "cell-number",
+      render: (_data, _type, row) => before + rows.indexOf(row) + 1,
+    });
     if (rowActions.length) {
       result.push({
         title: '<span class="sr-only">Actions</span>',
@@ -866,7 +875,7 @@ function createDataTable(host, config) {
     const mine = generation;
     const shownPage = Math.floor(request.start / request.length) + 1;
     const order = request.order[0];
-    const column = order?.dir ? columns[order.column] : null;
+    const column = order?.dir ? columns[order.column - 1] : null; // 0 is the "#" column
     const asked = {
       page: jumpTo ?? shownPage,
       page_size: request.length,
@@ -887,6 +896,7 @@ function createDataTable(host, config) {
         if (outdated()) return;
         failed = false;
         rows = result.items;
+        before = (result.page - 1) * asked.page_size;
         config.onError?.("");
         answer(result.items, result.total);
         // The server clamps a page past the end; bring the pager in line with it.

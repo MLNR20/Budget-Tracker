@@ -462,6 +462,7 @@ function showView(name) {
   if (name === "pages") pagesPage.load();
   if (name === "audit") auditPage.load();
   if (name === "expenses") loadExpenses();
+  if (name === "analytics") loadAnalytics();
   if (name === "dashboard") {
     loadDashboard();
     // Opening the dashboard also creates anything that has come due; refresh if it did.
@@ -475,6 +476,12 @@ function showView(name) {
     loadGoals();
   }
 }
+
+// The app's name and icon lead home (or to the first page this user may open).
+$("brand-home").addEventListener("click", () => {
+  showView("dashboard");
+  if (isPhone()) setSidebarCollapsed(true);
+});
 
 document.querySelectorAll("[data-view]").forEach((btn) =>
   btn.addEventListener("click", () => {

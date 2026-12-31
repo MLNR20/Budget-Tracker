@@ -369,7 +369,7 @@ def check_user_management():
     mine = as_user(newcomer, "GET", "/users/me/access")[1]
     check("User role opens the ordinary pages",
           mine["role"] == "User" and set(mine["permissions"]) ==
-          {"dashboard", "transactions", "recurring", "budgets", "cards", "banks", "goals",
+          {"dashboard", "analytics", "transactions", "recurring", "budgets", "cards", "banks", "goals",
            "profile"}, mine)
     codes = [as_user(newcomer, "GET", p)[0] for p in
              ("/accounts/paged", "/roles/paged", "/roles/options", "/pages/paged",
