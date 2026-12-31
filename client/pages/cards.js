@@ -96,7 +96,6 @@ const cardsPage = createCrudPage($("view-cards"), {
       searchControl("Search cards"),
       { name: "budget_id", type: "select", label: "Budget", options: budgetFilterOptions([]) },
     ],
-    pageSizes: [10, 25, 50],
     emptyText: "No cards yet. Click New card to split one of your budgets.",
   },
   form: async (card) => {

@@ -23,7 +23,6 @@ const banksPage = createCrudPage($("view-banks"), {
       },
     ],
     controls: [searchControl("Search banks")],
-    pageSizes: [10, 25, 50],
     emptyText: "No banks yet. Click New bank to add one.",
   },
   form: (bank) => ({

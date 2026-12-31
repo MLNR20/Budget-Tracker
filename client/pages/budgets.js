@@ -75,7 +75,7 @@ const budgetsPage = createCrudPage($("view-budgets"), {
       { label: "Cards", render: (b) => `${budgetSplitHtml(b)}<div class="mt-2">${budgetCardChips(b)}</div>` },
     ],
     controls: [searchControl("Search budgets")],
-    pageSizes: [5, 10, 25],
+    pageSize: 5,
     emptyText: "No budgets yet. Add one, then split it into cards.",
   },
   actions: [

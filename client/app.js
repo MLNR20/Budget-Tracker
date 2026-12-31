@@ -1,11 +1,3 @@
-// In development the client is previewed on :3000 or :5173 and the API runs on :8000. Anywhere else
-// the API serves these files itself, so requests stay on the same origin. Hosting the client
-// separately? Put the API address in the "api-url" meta tag in index.html.
-const API_URL =
-  document.querySelector('meta[name="api-url"]')?.content.replace(/\/+$/, "") ||
-  (["localhost", "127.0.0.1"].includes(location.hostname) && ["3000", "5173"].includes(location.port)
-    ? "http://localhost:8000"
-    : "");
 const SIDEBAR_KEY = "budget-tracker-sidebar-collapsed";
 const VIEW_KEY = "budget-tracker-view";
 
@@ -54,102 +46,6 @@ function escapeHtml(str) {
   const div = document.createElement("div");
   div.textContent = str;
   return div.innerHTML;
-}
-
-/* ------------------------------------------------------------------ */
-/* API + session                                                       */
-/* ------------------------------------------------------------------ */
-
-// The access token lives in memory only (never localStorage), so a script injected into the
-// page can't read a long-lived credential. The refresh token is an HttpOnly cookie that
-// JavaScript can't read at all; it is only used by refreshSession() below.
-let token = null;
-let currentUser = null;
-
-// The server's complaints by request field, e.g. { name: "..." }, for forms to show.
-function errorFields(data) {
-  if (!Array.isArray(data?.detail)) return data?.errors || {};
-  const fields = {};
-  for (const { loc = [], msg } of data.detail) {
-    if (loc[1] !== undefined) fields[loc[1]] ??= msg.replace(/^Value error, /, "");
-  }
-  return fields;
-}
-
-function errorMessage(detail) {
-  if (typeof detail === "string") return detail;
-  if (Array.isArray(detail)) {
-    return detail.map((d) => `${(d.loc || []).slice(1).join(".")}: ${d.msg}`).join("; ");
-  }
-  return "Something went wrong.";
-}
-
-// Ask the API for a new access token using the refresh cookie.
-// Resolves to "ok", "denied" (no/expired/revoked refresh token) or "offline" (API unreachable).
-// Concurrent callers share one request, because each refresh token can only be used once.
-let refreshInFlight = null;
-
-function refreshSession() {
-  if (!refreshInFlight) {
-    refreshInFlight = (async () => {
-      try {
-        const res = await fetch(`${API_URL}/auth/refresh`, { method: "POST", credentials: "include" });
-        if (!res.ok) return "denied";
-        const data = await res.json();
-        token = data.access_token;
-        return "ok";
-      } catch {
-        return "offline";
-      } finally {
-        refreshInFlight = null;
-      }
-    })();
-  }
-  return refreshInFlight;
-}
-
-async function api(path, opts = {}, retried = false) {
-  const { method = "GET", json, form, auth = true, blob = false } = opts;
-  const headers = {};
-  let body;
-  if (json !== undefined) {
-    headers["Content-Type"] = "application/json";
-    body = JSON.stringify(json);
-  } else if (form) {
-    body = new URLSearchParams(form);
-  }
-  if (auth && token) headers.Authorization = `Bearer ${token}`;
-
-  let res;
-  try {
-    // credentials: "include" lets the browser send/store the refresh cookie across origins.
-    res = await fetch(API_URL + path, { method, headers, body, credentials: "include" });
-  } catch {
-    throw new Error("Can't reach the server. Is the API running?");
-  }
-
-  if (res.status === 401 && auth) {
-    // The access token probably expired: get a new one and retry this request once.
-    if (!retried && (await refreshSession()) === "ok") return api(path, opts, true);
-    // Refresh failed too, so the session is really over.
-    logout("Your session expired. Please log in again.", false);
-    throw new Error("Unauthorized");
-  }
-  // Every change made through the API is confirmed here, so no page has to remember to.
-  const confirmChange = () => {
-    const message = changeMessage(method, path);
-    if (message) showSuccess(message);
-  };
-  if (res.status === 204) {
-    confirmChange();
-    return null;
-  }
-  if (blob && res.ok) return res.blob(); // a file download; errors are still JSON
-
-  const data = await res.json().catch(() => null);
-  if (!res.ok) throw Object.assign(new Error(errorMessage(data && data.detail)), { fields: errorFields(data) });
-  confirmChange();
-  return data;
 }
 
 /* ------------------------------------------------------------------ */
@@ -231,10 +127,11 @@ function clearResetFromUrl() {
 // rejected it). The access token can't be revoked; it simply expires within minutes.
 function logout(message = "", notifyServer = true) {
   if (notifyServer) {
-    fetch(`${API_URL}/auth/logout`, { method: "POST", credentials: "include" }).catch(() => {});
+    http.post("/auth/logout").catch(() => {});
   }
   token = null;
   currentUser = null;
+  clearCache(); // the next person must never be shown this one's data
   applyAccess(NO_ACCESS);
   resetPages(); // don't leave this user's data (or search and page numbers) behind
   setAuthMode("login");
@@ -587,6 +484,7 @@ document.querySelectorAll("[data-view]").forEach((btn) =>
 );
 
 async function enterApp() {
+  clearCache(); // whoever signed in may not be who was here before
   currentUser = await api("/users/me");
   $("user-name").textContent = `${currentUser.first_name} ${currentUser.last_name}`;
   applyAccess(await Services.users.access()); // set afresh: the last user may differ
@@ -627,16 +525,15 @@ function showChartsError(message) {
 }
 
 function chartFilterParams() {
-  const params = new URLSearchParams({
+  return {
     type: $("filter-type").value,
     group_by: $("filter-group").value,
     // Minutes east of UTC, so "today" on the server means today for this user.
-    tz_offset_minutes: String(-new Date().getTimezoneOffset()),
-  });
-  if ($("filter-category").value) params.set("category", $("filter-category").value);
-  if ($("filter-from").value) params.set("date_from", $("filter-from").value);
-  if ($("filter-to").value) params.set("date_to", $("filter-to").value);
-  return params;
+    tz_offset_minutes: -new Date().getTimezoneOffset(),
+    category: $("filter-category").value,
+    date_from: $("filter-from").value,
+    date_to: $("filter-to").value,
+  };
 }
 
 // Keep the category dropdown in sync with the categories the user has actually used.
@@ -746,7 +643,7 @@ function renderCharts(data) {
 async function loadCharts() {
   const requestId = ++chartsRequestId;
   try {
-    const data = await api(`/analytics?${chartFilterParams()}`);
+    const data = await api("/analytics", { params: chartFilterParams() });
     if (requestId !== chartsRequestId) return;
     showChartsError("");
     fillCategoryFilter(data.categories);

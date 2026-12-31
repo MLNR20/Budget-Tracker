@@ -22,7 +22,6 @@ const dashboardTable = createDataTable($("dashboard-table"), {
   fetchPage: Services.transactions.page,
   columns: ["description", "category", "date", "amount"].map((key) => transactionColumns[key]),
   controls: [searchControl("Search transactions"), TYPE_FILTER],
-  pageSizes: [10, 25, 50],
   emptyText: "No transactions yet.",
   onError: showTransactionsError,
   actions: [

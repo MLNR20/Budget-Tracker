@@ -22,7 +22,6 @@ const pagesPage = createReadOnlyTable($("view-pages"), {
     statusColumn,
   ],
   controls: [searchControl("Search pages")],
-  pageSizes: [10, 25, 50],
   emptyText: "No pages yet.",
   softDelete: {
     remove: thenRefreshAccess(Services.pages.remove),

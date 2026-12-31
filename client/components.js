@@ -537,6 +537,134 @@ function pageOfArray(items, { page, page_size }) {
 }
 
 /* ------------------------------------------------------------------ */
+/* Combobox: a dropdown you can type in to narrow the choices          */
+/* ------------------------------------------------------------------ */
+
+let comboboxCount = 0;
+
+/*
+ * createCombobox({ label, options, value, onChange(value) })
+ * -> { element, value (get/set), setOptions(list) }
+ * Typing narrows the list; only a listed option can be chosen. Arrows move, Enter chooses,
+ * Escape gives up. Emptying the box chooses the "" (All …) option, if there is one.
+ */
+function createCombobox({ label, options = [], value = "", onChange }) {
+  const id = `combobox-${++comboboxCount}`;
+  const wrapper = element("div", { className: "relative max-w-full" });
+  const input = element("input", { type: "text", className: "combobox-input", autocomplete: "off", spellcheck: false });
+  const arrow = element("i", { className: "bi bi-chevron-down pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs text-slate-500" });
+  const list = element("ul", { className: "combobox-list hidden", id });
+  for (const [name, text] of Object.entries({ role: "combobox", "aria-label": label, "aria-expanded": "false", "aria-controls": id, "aria-autocomplete": "list" })) {
+    input.setAttribute(name, text);
+  }
+  list.setAttribute("role", "listbox");
+  list.setAttribute("aria-label", label);
+  arrow.setAttribute("aria-hidden", "true");
+  wrapper.append(input, arrow, list);
+
+  let all = options.map(asOption);
+  let chosen = String(value);
+  let shown = []; // the options that match what has been typed
+  let active = -1; // the one Enter would choose
+  let search = ""; // what has been typed since the list opened
+
+  const current = () => all.find((o) => String(o.value) === chosen) || all[0];
+  const showChosen = () => {
+    input.value = current()?.label ?? "";
+  };
+  const isOpen = () => !list.classList.contains("hidden");
+
+  function highlight(index) {
+    active = shown.length ? (index + shown.length) % shown.length : -1;
+    [...list.children].forEach((item, i) => (item.dataset.active = String(i === active)));
+    const item = list.children[active];
+    if (shown.length && item) {
+      input.setAttribute("aria-activedescendant", item.id);
+      item.scrollIntoView({ block: "nearest" });
+    } else input.removeAttribute("aria-activedescendant");
+  }
+
+  function open(typed = "") {
+    search = typed;
+    const wanted = typed.trim().toLowerCase();
+    shown = all.filter((o) => String(o.label).toLowerCase().includes(wanted));
+    list.replaceChildren(
+      ...shown.map((option, i) => {
+        const item = element("li", { className: "combobox-option", id: `${id}-${i}`, text: option.label });
+        item.setAttribute("role", "option");
+        item.setAttribute("aria-selected", String(String(option.value) === chosen));
+        item.addEventListener("mousedown", (e) => e.preventDefault()); // keep the focus on the box
+        item.addEventListener("click", () => choose(option));
+        return item;
+      })
+    );
+    if (!shown.length) list.append(element("li", { className: "px-3 py-1.5 text-slate-500", text: "No matches" }));
+    list.classList.remove("hidden");
+    input.setAttribute("aria-expanded", "true");
+    highlight(wanted ? 0 : Math.max(0, shown.findIndex((o) => String(o.value) === chosen)));
+  }
+
+  function close() {
+    list.classList.add("hidden");
+    input.setAttribute("aria-expanded", "false");
+    input.removeAttribute("aria-activedescendant");
+    showChosen();
+  }
+
+  function choose(option) {
+    const changed = String(option.value) !== chosen;
+    chosen = String(option.value);
+    close();
+    if (changed) onChange?.(chosen);
+  }
+
+  // Opening selects the text, so typing replaces it.
+  const openAll = () => {
+    input.select();
+    open();
+  };
+  input.addEventListener("focus", openAll);
+  input.addEventListener("click", () => !isOpen() && openAll());
+  input.addEventListener("input", () => open(input.value));
+  input.addEventListener("keydown", (e) => {
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+      e.preventDefault();
+      if (isOpen()) highlight(active + (e.key === "ArrowDown" ? 1 : -1));
+      else openAll();
+    } else if (e.key === "Enter" && isOpen()) {
+      e.preventDefault();
+      if (shown[active]) choose(shown[active]);
+    } else if (e.key === "Escape" && isOpen()) {
+      e.preventDefault();
+      close();
+    }
+  });
+  input.addEventListener("blur", () => {
+    const typed = input.value.trim().toLowerCase();
+    const match = all.find((o) => (typed ? String(o.label).toLowerCase() === typed : o.value === ""));
+    if (isOpen() && match) choose(match);
+    else close();
+  });
+
+  showChosen();
+  return {
+    element: wrapper,
+    get value() {
+      return chosen;
+    },
+    set value(next) {
+      chosen = String(next);
+      showChosen();
+    },
+    setOptions(next) {
+      all = next.map(asOption);
+      if (isOpen()) open(search);
+      else showChosen();
+    },
+  };
+}
+
+/* ------------------------------------------------------------------ */
 /* Data table: the DataTables library, fed one page at a time          */
 /* ------------------------------------------------------------------ */
 
@@ -547,12 +675,14 @@ const isFiltered = (query) =>
   );
 
 const LAST_PAGE = 1_000_000; // the server answers with the real last page
+const PAGE_SIZES = [1, 2, 3, 4, 5, 6, 7, 8, 10, 25, 50, 100]; // "entries per page" on every table
 
 /*
  * createDataTable(host, {
  *   fetchPage(query),         // -> { items, total, page }
  *   controls,                 // [{ name, type: "search" | "select", label, options }]
- *   pageSizes, onError,
+ *   pageSize,                 // rows it opens with; 10 unless given
+ *   onError,
  *   columns: [{ label, sortKey, align: "right", render(row) -> HTML }],
  *   actions: [{ name, label, icon, needs, visible(row), onClick(row, button) }],  // label/icon may be functions
  *   emptyText, filteredEmptyText,
@@ -566,13 +696,14 @@ function createDataTable(host, config) {
   const columns = config.columns;
   const actions = config.actions || [];
   const rowActions = actions.filter((a) => !a.hidden); // hidden ones are drawn inside cells
-  const pageSizes = config.pageSizes || [10, 25, 50];
+  const pageSize = config.pageSize || 10;
   const controls = config.controls || [];
   const search = controls.find((c) => c.type === "search");
   const filterControls = controls.filter((c) => c.type === "select");
   const options = new Map(filterControls.map((c) => [c.name, c.options]));
 
   let table = null; // the DataTables instance
+  const comboboxes = new Map(); // the filter dropdowns of the table on screen, by name
   let filters = {}; // chosen values of the filter dropdowns
   let rows = [];
   let query = {}; // what was last asked of the server
@@ -613,16 +744,18 @@ function createDataTable(host, config) {
     return result;
   }
 
-  function filterSelect(control) {
-    const select = element("select", { className: "input !w-auto max-w-40" });
-    select.setAttribute("aria-label", control.label);
-    select.dataset.filter = control.name;
-    fillSelect(select, options.get(control.name));
-    select.addEventListener("change", () => {
-      filters[control.name] = select.value;
-      table.draw(); // back to the first page
+  function filterBox(control) {
+    const box = createCombobox({
+      label: control.label,
+      options: options.get(control.name),
+      value: filters[control.name] ?? "",
+      onChange: (value) => {
+        filters[control.name] = value;
+        table.draw(); // back to the first page
+      },
     });
-    return select;
+    comboboxes.set(control.name, box);
+    return box.element;
   }
 
   // DataTables asks for a page; translate the request for our API and hand the answer back.
@@ -686,7 +819,7 @@ function createDataTable(host, config) {
     }
     const node = element("table");
     host.replaceChildren(node);
-    const size = position?.page_size || pageSizes[0];
+    const size = position?.page_size || pageSize;
     table = new window.DataTable(node, {
       serverSide: true,
       ajax: fetchRows,
@@ -698,12 +831,11 @@ function createDataTable(host, config) {
       searchDelay: 300,
       pageLength: size,
       displayStart: position ? (position.page - 1) * size : 0,
-      // 1, 2 and 3 are offered on every table; its own first size is still the one it opens with.
-      lengthMenu: [...new Set([1, 2, 3, ...pageSizes])],
+      lengthMenu: PAGE_SIZES,
       drawCallback: afterDraw,
       // The search box (and any filters) on the left, "entries per page" on the right.
       layout: {
-        topStart: [...(search ? ["search"] : []), ...filterControls.map(filterSelect)],
+        topStart: [...(search ? ["search"] : []), ...filterControls.map(filterBox)],
         topEnd: "pageLength",
         bottomStart: "info",
         bottomEnd: { paging: { firstLast: false } },
@@ -726,9 +858,7 @@ function createDataTable(host, config) {
   }
 
   function showFilterValues() {
-    for (const select of host.querySelectorAll("select[data-filter]")) {
-      select.value = filters[select.dataset.filter] || "";
-    }
+    for (const [name, box] of comboboxes) box.value = filters[name] ?? "";
   }
 
   host.addEventListener("click", (e) => {
@@ -776,14 +906,14 @@ function createDataTable(host, config) {
     lastQuery: () => ({ ...query }),
     setOptions(name, list) {
       options.set(name, list);
-      const select = host.querySelector(`select[data-filter="${name}"]`);
-      if (select) fillSelect(select, list);
+      comboboxes.get(name)?.setOptions(list);
     },
     // Remove the table entirely; the next load() starts clean.
     reset() {
       generation += 1;
       table?.destroy();
       table = null;
+      comboboxes.clear();
       filters = {};
       rows = [];
       query = {};
@@ -801,7 +931,7 @@ function createDataTable(host, config) {
  * createReadOnlyTable(host, {
  *   title, description,
  *   fetchPage(query),         // -> { items, total, page }
- *   columns, controls, pageSizes, emptyText, filteredEmptyText,   // as for createDataTable
+ *   columns, controls, pageSize, emptyText, filteredEmptyText,    // as for createDataTable
  *   softDelete: { remove(id), restore(id), confirm(row), visible(row) },   // optional
  *   onPrint(query),           // optional: adds "Print PDF"; gets the table's search and sort
  * })
@@ -1064,7 +1194,7 @@ function createPage(host, { title, description, tabs }) {
  * createCrudPage(host, {
  *   title, description, addLabel,
  *   service,                  // { page(query), create(data), update(id, data), remove(id) }
- *   table: { columns, controls, pageSizes, emptyText, filteredEmptyText },
+ *   table: { columns, controls, pageSize, emptyText, filteredEmptyText },
  *   form(row),                // may be async; row is null for "new". Returns dynamic-form
  *                             // config plus an optional toPayload(values)
  *   confirmDelete(row),       // the question to ask before deleting

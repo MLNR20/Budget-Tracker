@@ -45,7 +45,6 @@ const expenseTable = createDataTable(expensePart("table"), {
     },
   ],
   controls: [searchControl("Search description or category")],
-  pageSizes: [10, 25, 50],
   emptyText: "No expenses have been recorded yet.",
 });
 

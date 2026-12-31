@@ -124,7 +124,6 @@ const goalsPage = createCrudPage($("goals-list-view"), {
         ],
       },
     ],
-    pageSizes: [10, 25, 50],
     emptyText: "No goals yet. Create one, assign a budget to it, and plan its expenses.",
   },
   actions: [{ name: "open", label: "Open goal", icon: "arrow-right", onClick: (g) => openGoal(g.id) }],
@@ -253,7 +252,7 @@ function mountExpenseTable(host, goal) {
       goalsState.expensePosition = { page: result.page, page_size: result.page_size };
       return result;
     },
-    pageSizes: [5, 10, 25],
+    pageSize: 5,
     emptyText: "No expenses yet. Add what you'll need to pay for, and when.",
     columns: [
       {

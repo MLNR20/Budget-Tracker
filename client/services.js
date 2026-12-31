@@ -1,22 +1,21 @@
 /* ------------------------------------------------------------------ */
 /* Services: one object per resource, so pages never build URLs.       */
-/* Every `page(query)` returns { items, total, page, page_size, pages }. */
-/* `api()` comes from app.js and handles auth, refresh and errors.     */
+/* `api()` comes from http.js and handles auth, caching and errors.    */
 /* ------------------------------------------------------------------ */
 
-// { page: 2, search: "", type: null } -> "?page=2" (empty values are left out)
-function toQueryString(query = {}) {
-  const params = new URLSearchParams();
-  for (const [key, value] of Object.entries(query)) {
-    if (value !== undefined && value !== null && value !== "") params.set(key, value);
-  }
-  const text = params.toString();
-  return text ? `?${text}` : "";
+// What a pager asks for -> the query string every `/paged` endpoint takes.
+// (http.js leaves out anything blank.)
+function pageParams({ search, sort_by, sort_dir, ...input } = {}) {
+  return { ...input, search: search?.trim(), sort_by, sort_dir: sort_by ? sort_dir : null };
 }
+
+// Works for any kind of record: createPagedService("/banks")(input)
+// -> { items, total, page, page_size, pages }
+const createPagedService = (path) => (input) => api(`${path}/paged`, { params: pageParams(input) });
 
 function resourceService(path) {
   return {
-    page: (query) => api(`${path}/paged${toQueryString(query)}`),
+    page: createPagedService(path),
     create: (data) => api(path, { method: "POST", json: data }),
     update: (id, data) => api(`${path}/${id}`, { method: "PATCH", json: data }),
     remove: (id) => api(`${path}/${id}`, { method: "DELETE" }),
@@ -94,9 +93,9 @@ const Services = {
   },
   reports: {
     // Resolves to the file; format is "pdf" or "csv". query: { report, category, date_from, date_to, tz_offset_minutes }
-    expenses: (format, query) => api(`/reports/expenses/${format}${toQueryString(query)}`, { blob: true }),
+    expenses: (format, query) => api(`/reports/expenses/${format}`, { params: query, blob: true }),
     // list: "accounts" | "roles". query: { search, sort_by, sort_dir, tz_offset_minutes }
-    list: (list, format, query) => api(`/${list}/${format}${toQueryString(query)}`, { blob: true }),
+    list: (list, format, query) => api(`/${list}/${format}`, { params: pageParams(query), blob: true }),
   },
   budgets: {
     ...resourceService("/budgets"),
@@ -105,7 +104,7 @@ const Services = {
   cards: resourceService("/cards"),
   banks: {
     ...resourceService("/banks"),
-    options: () => api("/banks?limit=500"), // every bank by name, for dropdowns
+    options: () => api("/banks", { params: { limit: 500 } }), // every bank by name, for dropdowns
   },
   // Administrators only. `remove` is a soft delete, `restore` undoes it.
   roles: {
@@ -128,11 +127,11 @@ const Services = {
   },
   // Administrators only, and read-only: every user's expenses.
   expenses: {
-    page: (query) => api(`/expenses/paged${toQueryString(query)}`),
+    page: createPagedService("/expenses"),
     summary: () => api("/expenses/summary"),
   },
   // Administrators only, and read-only.
-  auditLogs: { page: (query) => api(`/audit-logs/paged${toQueryString(query)}`) },
+  auditLogs: { page: createPagedService("/audit-logs") },
   recurring: resourceService("/recurring"),
   goals: {
     ...resourceService("/goals"),

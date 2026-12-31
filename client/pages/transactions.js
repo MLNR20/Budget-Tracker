@@ -105,7 +105,6 @@ const transactionPage = createCrudPage($("view-transactions"), {
   table: {
     columns: Object.values(transactionColumns),
     controls: [searchControl("Search transactions"), TYPE_FILTER, categoryFilter],
-    pageSizes: [10, 25, 50, 100],
     emptyText: "No transactions yet.",
   },
   form: (row) => ({
