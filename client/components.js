@@ -698,7 +698,8 @@ function createDataTable(host, config) {
       searchDelay: 300,
       pageLength: size,
       displayStart: position ? (position.page - 1) * size : 0,
-      lengthMenu: pageSizes,
+      // 1, 2 and 3 are offered on every table; its own first size is still the one it opens with.
+      lengthMenu: [...new Set([1, 2, 3, ...pageSizes])],
       drawCallback: afterDraw,
       // The search box (and any filters) on the left, "entries per page" on the right.
       layout: {
