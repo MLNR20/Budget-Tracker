@@ -921,7 +921,7 @@ function createPageHeader(host, { title, description }) {
   text.append(element("h2", { className: "text-2xl font-semibold", text: title }));
   if (description) {
     // 1.075rem is Tailwind's "small" size (0.875rem) plus 0.2rem.
-    text.append(element("p", { className: "mt-1 text-[1.075rem] text-slate-500", text: description }));
+    text.append(element("p", { className: "mt-2 text-[1.075rem] text-slate-500", text: description }));
   }
   const actions = element("div", { className: "flex flex-wrap justify-end gap-2" });
   const header = element("header", { className: "mb-5 flex flex-wrap items-start justify-between gap-3" });
