@@ -33,8 +33,8 @@ async function loadProfile() {
     return;
   }
 
-  const { panel } = createPage(view, { title: "Profile", description: "Your account details and password." });
-  panel.innerHTML = `
+  const { body } = createPage(view, { title: "Profile", description: "Your account details and password." });
+  body.innerHTML = `
         <div data-part="summary" class="mb-6 flex items-center gap-4 rounded-xl bg-slate-50 p-4"></div>
         <p data-part="info" class="mb-4 hidden rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-700" role="status"></p>
         <div class="grid gap-8 lg:grid-cols-2">

@@ -9,19 +9,17 @@ const expensePage = createPage($("view-expenses"), {
   title: "Expenses",
   description: "Every user's expenses, newest first.",
 });
-expensePage.panel.innerHTML = `
+expensePage.body.innerHTML = `
+  <div data-part="totals" class="mb-4 grid gap-4 sm:grid-cols-3"></div>
   <p data-part="error" class="mb-4 hidden rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700" role="alert"></p>
   <div data-part="table"></div>`;
-// The totals sit between the page header and the table's card.
-const expenseTotals = element("div", { className: "mb-4 grid gap-4 sm:grid-cols-3" });
-expensePage.panel.before(expenseTotals);
 
-const expensePart = (name) => expensePage.panel.querySelector(`[data-part="${name}"]`);
+const expensePart = (name) => expensePage.body.querySelector(`[data-part="${name}"]`);
 
 const expenseCards = {
-  total: createStatCard(expenseTotals, { label: "Total spent", icon: "cash-stack", tone: "red" }),
-  month: createStatCard(expenseTotals, { label: "Spent this month", icon: "calendar3" }),
-  count: createStatCard(expenseTotals, { label: "Expenses recorded", icon: "receipt" }),
+  total: createStatCard(expensePart("totals"), { label: "Total spent", icon: "cash-stack", tone: "red" }),
+  month: createStatCard(expensePart("totals"), { label: "Spent this month", icon: "calendar3" }),
+  count: createStatCard(expensePart("totals"), { label: "Expenses recorded", icon: "receipt" }),
 };
 
 // The table's filters, filled from the summary once it arrives.

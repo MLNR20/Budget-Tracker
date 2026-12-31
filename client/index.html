@@ -41,8 +41,10 @@
       .dt-layout-row > .dt-layout-full { @apply w-full; }
       .dt-search, .dt-length { @apply flex items-center gap-2; }
       .dt-layout-row > .dt-layout-cell { @apply min-w-0 max-w-full; } /* a long option can't widen the card */
+      /* The left side takes the free width and wraps inside it, so the right side stays put. */
+      .dt-layout-row > .dt-layout-start { @apply flex-1 basis-64; }
       .dt-layout-row > .dt-layout-end { @apply ml-auto; }
-      .dt-search input { @apply w-56 max-w-full rounded-md border border-slate-300 bg-white px-3 py-1.5 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-200; }
+      .dt-search input { @apply w-48 max-w-full rounded-md border border-slate-300 bg-white px-3 py-1.5 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-200; }
       .dt-length select { @apply rounded-md border border-slate-300 bg-white px-2 py-1.5 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-200; }
       .dt-layout-table > .dt-layout-cell { @apply overflow-x-auto rounded-lg; }
       table.dataTable { @apply w-full text-left; }
@@ -74,10 +76,8 @@
     /* Edge draws its own reveal button; ours is the only eye. */
     input::-ms-reveal { display: none; }
 
-    /* A page with a header is as tall as the screen, its card taking what the header leaves. */
-    /* 6.5rem: the p-6 above and below the page, and the 3.5rem top bar. */
-    main .page:has(> .page-header) { display: flex; flex-direction: column; min-height: calc(100dvh - 6.5rem); }
-    main .page:has(> .page-header) > .panel { flex: 1; }
+    /* A page made of one panel is as tall as the screen (less the p-6 above and below it). */
+    main .page > .panel:only-child { min-height: calc(100dvh - 6.5rem); } /* and the 3.5rem top bar */
   </style>
 
   <!-- Icons only (Bootstrap Icons font) -->

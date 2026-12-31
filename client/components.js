@@ -589,7 +589,7 @@ function createDataTable(host, config) {
   }
 
   function filterSelect(control) {
-    const select = element("select", { className: "input !w-auto max-w-full" });
+    const select = element("select", { className: "input !w-auto max-w-40" });
     select.setAttribute("aria-label", control.label);
     select.dataset.filter = control.name;
     fillSelect(select, options.get(control.name));
@@ -675,10 +675,10 @@ function createDataTable(host, config) {
       displayStart: position ? (position.page - 1) * size : 0,
       lengthMenu: pageSizes,
       drawCallback: afterDraw,
-      // As on datatables.net: "entries per page" (and any filters) left, the search box right.
+      // The search box (and any filters) on the left, "entries per page" on the right.
       layout: {
-        topStart: ["pageLength", ...filterControls.map(filterSelect)],
-        topEnd: search ? "search" : null,
+        topStart: [...(search ? ["search"] : []), ...filterControls.map(filterSelect)],
+        topEnd: "pageLength",
         bottomStart: "info",
         bottomEnd: { paging: { firstLast: false } },
       },
@@ -784,8 +784,8 @@ function createDataTable(host, config) {
  * deleted and get a restore button instead (when `restore` is given).
  */
 function createReadOnlyTable(host, { title, description, softDelete, onPrint, ...tableConfig }) {
-  const { header, panel } = createPage(host, { title, description });
-  panel.innerHTML = `
+  const { header, body } = createPage(host, { title, description });
+  body.innerHTML = `
     <p data-part="error" class="mb-4 hidden rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700" role="alert"></p>
     <div data-part="table"></div>`;
   const part = (name) => host.querySelector(`[data-part="${name}"]`);
@@ -940,21 +940,23 @@ function createPageHeader(host, { title, description }) {
 }
 
 /* ------------------------------------------------------------------ */
-/* Page layout: the page header above a card holding the content       */
+/* Page layout: one card holding the page header and then the content  */
 /* ------------------------------------------------------------------ */
 
 /*
  * createPage(host, { title, description })
- * Fills `host` with a page whose title, subheader and buttons sit above the card, not in it.
- * Returns { header, panel }: add buttons with header.addButton(), put the content in `panel`.
+ * Fills `host` with a page: a card with the title, subheader and buttons at the top.
+ * Returns { header, body }: add buttons with header.addButton(), put the content in `body`.
  */
 function createPage(host, { title, description }) {
   const page = element("div", { className: "page" });
-  const top = element("div", { className: "page-header" });
   const panel = element("section", { className: "panel" });
-  page.append(top, panel);
+  const top = element("div");
+  const body = element("div");
+  panel.append(top, body);
+  page.append(panel);
   host.replaceChildren(page);
-  return { header: createPageHeader(top, { title, description }), panel };
+  return { header: createPageHeader(top, { title, description }), body };
 }
 
 /* ------------------------------------------------------------------ */
@@ -962,7 +964,7 @@ function createPage(host, { title, description }) {
 /* ------------------------------------------------------------------ */
 
 /*
- * One layout for every list page: the page header (with the "New …" button) above a card holding
+ * One layout for every list page: a card holding the page header (with the "New …" button),
  * the data table and its pager. The add/edit form opens in a modal.
  *
  * createCrudPage(host, {
@@ -982,8 +984,8 @@ function createPage(host, { title, description }) {
  * })
  */
 function createCrudPage(host, config) {
-  const { header, panel } = createPage(host, config);
-  panel.innerHTML = `
+  const { header, body } = createPage(host, config);
+  body.innerHTML = `
     <p data-part="error" class="mb-4 hidden rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700" role="alert"></p>
     <p data-part="info" class="mb-4 hidden rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-700" role="status"></p>
     <dialog data-part="form" class="m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] overflow-y-auto rounded-2xl bg-white p-6 text-slate-800 shadow-xl backdrop:bg-slate-900/40"></dialog>
