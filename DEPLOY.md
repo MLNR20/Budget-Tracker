@@ -94,7 +94,7 @@ Remove-Item Env:DATABASE_URL
 
 ## Users, roles and pages
 
-Admins get three pages: **Users** (add, edit, assign a role), **Roles** (create roles and set what
+Admins get four pages: **Expenses** (what every user has spent, read-only), **Users** (add, edit, assign a role), **Roles** (create roles and set what
 each can view, create, edit and delete on every page) and **Pages** (how often each page is opened,
 and switching one off). Every delete there is a soft delete with a Restore button. The server
 checks permissions on every request. To add a page to the app, declare it in

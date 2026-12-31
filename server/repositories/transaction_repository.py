@@ -1,3 +1,4 @@
+from datetime import datetime
 from decimal import Decimal
 from typing import Sequence
 
@@ -73,3 +74,28 @@ class TransactionRepository(BaseRepository[Transaction]):
     def delete_all_for_user(self, user_id: int) -> None:
         self.session.execute(delete(Transaction).where(Transaction.user_id == user_id))
         self.session.commit()
+
+    # ---- across all users, for administrators ----
+
+    def expense_totals(self, since: datetime | None = None) -> tuple[Decimal, int]:
+        """(sum of amounts, number of rows) of everyone's expenses."""
+        stmt = select(func.coalesce(func.sum(Transaction.amount), 0), func.count()).where(
+            Transaction.type == TransactionType.expense
+        )
+        if since is not None:
+            stmt = stmt.where(Transaction.date_created >= since)
+        total, count = self.session.execute(stmt).one()
+        return Decimal(total), count
+
+    def expense_categories(self) -> list[str]:
+        stmt = (
+            select(Transaction.category)
+            .where(Transaction.type == TransactionType.expense)
+            .distinct()
+            .order_by(Transaction.category)
+        )
+        return list(self.session.scalars(stmt).all())
+
+    def spender_ids(self) -> set[int]:
+        stmt = select(Transaction.user_id).where(Transaction.type == TransactionType.expense)
+        return set(self.session.scalars(stmt.distinct()).all())

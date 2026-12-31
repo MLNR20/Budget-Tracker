@@ -12,6 +12,7 @@ function resetPages() {
   accountsPage.reset();
   pagesPage.reset();
   auditPage.reset();
+  resetExpenses();
   dashboardCards.reset();
   $("dashboard-cards").replaceChildren();
   summaryRequestId += 1;

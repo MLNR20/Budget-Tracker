@@ -70,6 +70,9 @@
       .table-empty .dt-paging { @apply hidden; }
     }
 
+    /* Edge draws its own reveal button; ours is the only eye. */
+    input::-ms-reveal { display: none; }
+
     /* A page made of one panel is as tall as the screen (less the p-6 above and below it). */
     main .page > .panel:only-child { min-height: calc(100dvh - 6.5rem); } /* and the 3.5rem top bar */
   </style>
@@ -110,12 +113,12 @@
             <input id="email" type="email" autocomplete="email" class="input" />
           </div>
           <div>
-            <div class="flex items-baseline justify-between">
-              <label for="password" class="label">Password</label>
-              <button type="button" id="forgot-link" class="mb-1 text-xs text-blue-600 hover:underline">Forgot password?</button>
-            </div>
+            <label for="password" class="label">Password</label>
             <input id="password" type="password" minlength="8" class="input" />
             <p id="password-hint" class="mt-1 hidden text-xs text-slate-500">At least 8 characters.</p>
+            <div class="text-right">
+              <button type="button" id="forgot-link" class="mt-1 text-xs text-blue-600 hover:underline">Forgot password?</button>
+            </div>
           </div>
           <!-- Messages for whichever form is showing: setAuthMode() moves them above its button -->
           <p id="auth-error" class="hidden rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700" role="alert"></p>
@@ -245,6 +248,11 @@
           <!-- Shown to administrators only -->
           <div id="admin-nav" class="hidden space-y-1">
             <p class="nav-label">Admin</p>
+            <button type="button" data-view="expenses" title="Expenses"
+              class="nav-item flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium group-data-[collapsed=true]:justify-center">
+              <i class="bi bi-receipt text-base"></i>
+              <span class="group-data-[collapsed=true]:hidden">Expenses</span>
+            </button>
             <button type="button" data-view="accounts" title="Users"
               class="nav-item flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium group-data-[collapsed=true]:justify-center">
               <i class="bi bi-people text-base"></i>
@@ -408,6 +416,7 @@
           <section id="view-recurring" class="hidden"></section>
           <section id="view-budgets" class="hidden"></section>
           <section id="view-profile" class="hidden"></section>
+          <section id="view-expenses" class="hidden"></section>
           <section id="view-roles" class="hidden"></section>
           <section id="view-accounts" class="hidden"></section>
           <section id="view-pages" class="hidden"></section>
@@ -446,6 +455,7 @@
   <script src="pages/roles.js"></script>
   <script src="pages/page-access.js"></script>
   <script src="pages/audit-logs.js"></script>
+  <script src="pages/expenses.js"></script>
   <script src="pages/start.js"></script>
 </body>
 </html>

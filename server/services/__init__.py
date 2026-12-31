@@ -1,4 +1,5 @@
 from services.account_service import AccountService
+from services.admin_expense_service import AdminExpenseService
 from services.analytics_service import AnalyticsService
 from services.audit_log_service import AuditLogService
 from services.auth_service import AuthService, TokenPair
@@ -23,6 +24,7 @@ from services.transaction_service import TransactionService
 
 __all__ = [
     "AccountService",
+    "AdminExpenseService",
     "AnalyticsService",
     "AuditLogService",
     "AuthService",

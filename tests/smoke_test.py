@@ -373,8 +373,26 @@ def check_user_management():
            "profile"}, mine)
     codes = [as_user(newcomer, "GET", p)[0] for p in
              ("/accounts/paged", "/roles/paged", "/roles/options", "/pages/paged",
-              "/audit-logs/paged")]
-    check("User role can't open admin pages", codes == [403] * 5, codes)
+              "/audit-logs/paged", "/expenses/paged", "/expenses/summary")]
+    check("User role can't open admin pages", codes == [403] * 7, codes)
+
+    # The admin sees every user's expenses, and only expenses.
+    for who, amount, kind in ((newcomer, "120.50", "expense"), (newcomer, "900.00", "income"),
+                              (admin, "30.00", "expense")):
+        as_user(who, "POST", "/transactions", {"description": "tracked-spend", "amount": amount,
+                                               "type": kind, "category": "Food"})
+    status, body = boss("GET", "/expenses/paged?search=tracked-spend&sort_by=amount")
+    rows = [(r["user_email"], r["amount"]) for r in body["items"]] if status == 200 else body
+    check("admin sees everyone's expenses",
+          status == 200 and [amount for _, amount in rows] == ["30.00", "120.50"]
+          and rows[0][0] == admin_email and rows[1][0] != admin_email, rows)
+    spender = body["items"][1]["user_id"]
+    status, body = boss("GET", f"/expenses/paged?user_id={spender}&search=tracked-spend")
+    check("filter expenses by user", status == 200 and body["total"] == 1, body)
+    status, body = boss("GET", "/expenses/summary")
+    check("expense totals", status == 200 and float(body["this_month"]) >= 150.5
+          and float(body["total"]) >= float(body["this_month"]) and "Food" in body["categories"]
+          and spender in [u["id"] for u in body["users"]], body)
 
     # A new role can do nothing until it is given permissions.
     status, role = boss("POST", "/roles", {"name": "Viewer", "description": "Looks only"})

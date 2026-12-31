@@ -82,6 +82,11 @@ const Services = {
     // Tells the server's page listener; resolves to what the user may do now.
     visit: (key) => api(`/pages/${key}/visit`, { method: "POST" }),
   },
+  // Administrators only, and read-only: every user's expenses.
+  expenses: {
+    page: (query) => api(`/expenses/paged${toQueryString(query)}`),
+    summary: () => api("/expenses/summary"),
+  },
   // Administrators only, and read-only.
   auditLogs: { page: (query) => api(`/audit-logs/paged${toQueryString(query)}`) },
   recurring: resourceService("/recurring"),

@@ -31,6 +31,7 @@ from schemas.pagination import DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE, PageParams, Sor
 from security import decode_access_token
 from services import (
     AccountService,
+    AdminExpenseService,
     AnalyticsService,
     AuditLogService,
     AuthService,
@@ -274,6 +275,13 @@ def get_audit_log_service(db: DbSession) -> AuditLogService:
 
 
 AuditLogSvc = Annotated[AuditLogService, Depends(get_audit_log_service)]
+
+
+def get_admin_expense_service(transactions: TransactionRepo, users: UserRepo) -> AdminExpenseService:
+    return AdminExpenseService(transactions, users)
+
+
+AdminExpenseSvc = Annotated[AdminExpenseService, Depends(get_admin_expense_service)]
 
 
 def build_permission_service(db: Session) -> PermissionService:

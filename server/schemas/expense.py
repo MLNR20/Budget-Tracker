@@ -1,0 +1,33 @@
+from datetime import datetime
+from decimal import Decimal
+
+from pydantic import BaseModel
+
+
+class ExpenseResponse(BaseModel):
+    """One user's expense, as an administrator sees it."""
+
+    id: int
+    user_id: int
+    user_name: str
+    user_email: str
+    description: str
+    category: str
+    amount: Decimal
+    date_created: datetime
+
+
+class Spender(BaseModel):
+    id: int
+    name: str
+    email: str
+
+
+class ExpenseSummary(BaseModel):
+    """Totals over every user's expenses, and the choices for the list's filters."""
+
+    total: Decimal
+    this_month: Decimal  # since the 1st, in APP_TIMEZONE
+    count: int
+    categories: list[str]
+    users: list[Spender]  # everyone who has at least one expense

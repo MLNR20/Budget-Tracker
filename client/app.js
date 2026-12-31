@@ -207,7 +207,10 @@ function showAuthScreen(message = "") {
 }
 
 function clearPasswordFields() {
-  for (const id of ["password", "new-password", "confirm-password", "reset-code"]) $(id).value = "";
+  for (const id of ["password", "new-password", "confirm-password", "reset-code"]) {
+    $(id).value = "";
+    setPasswordVisible($(id), false);
+  }
 }
 
 // Drop "#reset-password=..." from the address bar so the token doesn't linger in the URL/history.
@@ -229,6 +232,7 @@ function logout(message = "", notifyServer = true) {
   showAuthScreen(message);
 }
 
+document.querySelectorAll('#auth-view input[type="password"]').forEach(addPasswordToggle);
 $("tab-login").addEventListener("click", () => setAuthMode("login"));
 $("tab-register").addEventListener("click", () => setAuthMode("register"));
 $("logout").addEventListener("click", () => logout());
@@ -551,6 +555,7 @@ function showView(name) {
   if (name === "accounts") accountsPage.load();
   if (name === "pages") pagesPage.load();
   if (name === "audit") auditPage.load();
+  if (name === "expenses") loadExpenses();
   if (name === "dashboard") {
     loadDashboard();
     // Opening the dashboard also creates anything that has come due; refresh if it did.
