@@ -2,11 +2,15 @@ import { Services } from "../api/services.js";
 import { createCrudPage } from "../components/crud-page.js";
 import { $, escapeHtml } from "../core/dom.js";
 import { onShow, onSignOut } from "../core/views.js";
-import { searchControl, utcDate } from "./shared.js";
+import { EMAIL_PATTERN, searchControl, utcDate } from "./shared.js";
 
 /* The Debtors page: the people who owe you money. */
 
 const day = (iso) => `<span class="whitespace-nowrap text-slate-500">${utcDate(iso).toLocaleDateString()}</span>`;
+
+const PAYMENT_METHODS = { cash: "Cash", bank_transfer: "Bank transfer", e_wallet: "E-wallet", other: "Other" };
+
+const textOrDash = (value) => (value ? escapeHtml(value) : '<span class="text-slate-400">&ndash;</span>');
 
 const nameField = (name, label, value) => ({
   name,
@@ -29,7 +33,10 @@ const debtorsPage = createCrudPage($("view-debtors"), {
     columns: [
       { label: "First name", sortKey: "first_name", render: (d) => `<span class="font-medium">${escapeHtml(d.first_name)}</span>` },
       { label: "Last name", sortKey: "last_name", render: (d) => `<span class="font-medium">${escapeHtml(d.last_name)}</span>` },
-      { label: "Contact no.", sortKey: "contact_no", render: (d) => (d.contact_no ? escapeHtml(d.contact_no) : '<span class="text-slate-400">&ndash;</span>') },
+      { label: "Contact no.", sortKey: "contact_no", render: (d) => textOrDash(d.contact_no) },
+      { label: "Email", sortKey: "email", render: (d) => textOrDash(d.email) },
+      { label: "Relative", sortKey: "relative", render: (d) => textOrDash(d.relative) },
+      { label: "Method of payment", sortKey: "payment_method", render: (d) => textOrDash(PAYMENT_METHODS[d.payment_method]) },
       { label: "Date created", sortKey: "date", render: (d) => day(d.date_created) },
       { label: "Date updated", sortKey: "updated", render: (d) => day(d.date_updated) },
     ],
@@ -55,7 +62,37 @@ const debtorsPage = createCrudPage($("view-debtors"), {
             ? ""
             : "Enter a contact number with at least 7 digits.",
         value: debtor?.contact_no,
-        span: "sm:col-span-2",
+      },
+      {
+        name: "email",
+        label: "Email address",
+        type: "email",
+        maxLength: 255,
+        optional: true,
+        nullable: true,
+        validate: (typed) => (!typed || EMAIL_PATTERN.test(typed) ? "" : "Enter a valid email address."),
+        value: debtor?.email,
+      },
+      {
+        name: "relative",
+        label: "Relative",
+        maxLength: 100,
+        placeholder: "e.g. Maria Cruz (sister)",
+        optional: true,
+        nullable: true,
+        value: debtor?.relative,
+      },
+      {
+        name: "payment_method",
+        label: "Method of payment",
+        type: "select",
+        optional: true,
+        nullable: true,
+        options: [
+          { value: "", label: "Not set" },
+          ...Object.entries(PAYMENT_METHODS).map(([value, label]) => ({ value, label })),
+        ],
+        value: debtor?.payment_method ?? "",
       },
     ],
   }),

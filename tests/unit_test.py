@@ -423,11 +423,28 @@ class DebtorTests(unittest.TestCase):
         self.assertIsNone(debtor.contact_no)
         self.assertEqual(debtor.last_name, "Cruz")
 
+    def test_the_optional_fields_are_saved_and_cleared(self):
+        debtor = self.debtors.create(
+            self.user,
+            DebtorCreate(first_name="Ana", last_name="Cruz", email=" ana@example.com ",
+                         relative="Ben (brother)", payment_method="e_wallet"),
+        )
+        self.assertEqual(
+            (debtor.email, debtor.relative, debtor.payment_method.value),
+            ("ana@example.com", "Ben (brother)", "e_wallet"),
+        )
+        self.debtors.update(
+            debtor.id, self.user, DebtorUpdate(email="", relative=None, payment_method="")
+        )
+        self.assertEqual((debtor.email, debtor.relative, debtor.payment_method), (None, None, None))
+
     def test_bad_values_are_refused(self):
         for bad in (
             {"first_name": " ", "last_name": "Cruz"},
             {"first_name": "Ana", "last_name": "Cruz", "contact_no": "call me"},
             {"first_name": "Ana", "last_name": "Cruz", "contact_no": "-------"},
+            {"first_name": "Ana", "last_name": "Cruz", "email": "not-an-email"},
+            {"first_name": "Ana", "last_name": "Cruz", "payment_method": "cheque"},
         ):
             with self.assertRaises(ValueError):
                 DebtorCreate(**bad)

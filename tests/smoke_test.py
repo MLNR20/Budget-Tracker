@@ -197,6 +197,12 @@ def run_checks():
     check("a bad contact number is refused", status == 422, body)
     status, _, body = call("GET", "/debtors/paged?search=cru&sort_by=last_name")
     check("search debtors", status == 200 and body["total"] == 1, body)
+    status, _, body = call("PATCH", f"/debtors/{debtor['id']}",
+                           {"email": "ana@example.com", "relative": "Ben", "payment_method": "cash"})
+    check("a debtor's email, relative and payment method",
+          (body.get("email"), body.get("relative"), body.get("payment_method")) == ("ana@example.com", "Ben", "cash"), body)
+    status, _, body = call("PATCH", f"/debtors/{debtor['id']}", {"email": "nope"})
+    check("a bad email is refused", status == 422, body)
     check("delete debtor", call("DELETE", f"/debtors/{debtor['id']}")[0] == 204)
 
     post("recurring", "/recurring", {"description": "Rent", "amount": "10.00", "type": "expense",
@@ -686,7 +692,7 @@ def check_user_management():
                "expenses": "date description category amount user",
                "transactions": "date description category type amount",
                "cards": "name budget bank share amount balance", "budgets": "name amount spent left date",
-               "banks": "name date balance", "debtors": "first_name last_name contact_no date updated", "recurring": "description frequency next_run_date amount", "categories": "name date",
+               "banks": "name date balance", "debtors": "first_name last_name contact_no email relative payment_method date updated", "recurring": "description frequency next_run_date amount", "categories": "name date",
                "goals": "name target_amount target_date"}
     broken = []
     for path, names in columns.items():

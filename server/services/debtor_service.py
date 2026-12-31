@@ -27,8 +27,9 @@ class DebtorService:
     def update(self, debtor_id: UUID, user_id: UUID, data: DebtorUpdate) -> Debtor:
         debtor = self.get(debtor_id, user_id)
         values = data.model_dump(exclude_unset=True)
-        # A null contact number clears it; a null name means "leave as it is".
-        values = {k: v for k, v in values.items() if v is not None or k == "contact_no"}
+        # A null name means "leave as it is"; a null anywhere else clears the field.
+        names = {"first_name", "last_name"}
+        values = {k: v for k, v in values.items() if v is not None or k not in names}
         return self.debtors.update(debtor, values)
 
     def delete(self, debtor_id: UUID, user_id: UUID) -> None:
