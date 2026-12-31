@@ -997,7 +997,7 @@ function createBreadcrumbs(view, title) {
   current.setAttribute("aria-current", "page");
   add(current);
 
-  const nav = element("nav", { className: "mb-8" });
+  const nav = element("nav", { className: "mb-8 pt-4" });
   nav.setAttribute("aria-label", "Breadcrumb");
   nav.append(list);
   return nav;
