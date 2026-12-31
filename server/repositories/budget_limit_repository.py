@@ -1,3 +1,4 @@
+from uuid import UUID
 from datetime import datetime
 from decimal import Decimal
 
@@ -12,7 +13,7 @@ from repositories.base import BaseRepository
 class BudgetLimitRepository(BaseRepository[BudgetLimit]):
     model = BudgetLimit
 
-    def find(self, budget_id: int, category_id: int, lock: bool = False) -> BudgetLimit | None:
+    def find(self, budget_id: UUID, category_id: UUID, lock: bool = False) -> BudgetLimit | None:
         """`lock` holds the row until the session commits, so two expenses added at once can't
         both fit into the same remaining amount. (SQLite has no row locks and ignores it.)"""
         stmt = select(BudgetLimit).where(
@@ -22,7 +23,7 @@ class BudgetLimitRepository(BaseRepository[BudgetLimit]):
             stmt = stmt.with_for_update()
         return self.session.scalars(stmt).first()
 
-    def with_names(self, budget_id: int) -> list[tuple[BudgetLimit, str]]:
+    def with_names(self, budget_id: UUID) -> list[tuple[BudgetLimit, str]]:
         """A budget's limits with their category names, by name."""
         stmt = (
             select(BudgetLimit, Category.name)
@@ -34,8 +35,8 @@ class BudgetLimitRepository(BaseRepository[BudgetLimit]):
 
     def spent(
         self,
-        budget_id: int,
-        category_id: int,
+        budget_id: UUID,
+        category_id: UUID,
         start: datetime,
         end: datetime,
         excluding: int | None = None,

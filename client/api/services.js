@@ -33,6 +33,7 @@ const RECORD_NAMES = {
   budgets: "Budget",
   cards: "Card",
   categories: "Category",
+  debtors: "Debtor",
   goals: "Goal",
   pages: "Page",
   recurring: "Recurring transaction",
@@ -40,25 +41,27 @@ const RECORD_NAMES = {
   transactions: "Transaction",
 };
 const RECORDS = Object.keys(RECORD_NAMES).join("|");
+const ID = "[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}"; // every id is a GUID
+const route = (path) => new RegExp(`^${path.replaceAll(":id", ID)}$`);
 const CHANGE_MESSAGES = [
-  ["POST", new RegExp(`^/(${RECORDS})$`), "added"],
-  ["PATCH", new RegExp(`^/(${RECORDS})/\\d+$`), "updated"],
-  ["DELETE", new RegExp(`^/(${RECORDS})/\\d+$`), "deleted"],
-  ["POST", new RegExp(`^/(${RECORDS})/\\d+/restore$`), "restored"],
+  ["POST", route(`/(${RECORDS})`), "added"],
+  ["PATCH", route(`/(${RECORDS})/:id`), "updated"],
+  ["DELETE", route(`/(${RECORDS})/:id`), "deleted"],
+  ["POST", route(`/(${RECORDS})/:id/restore`), "restored"],
 ];
 const OTHER_CHANGES = [
   ["POST", /^\/users$/, "Account created"],
   ["PATCH", /^\/users\/me$/, "Profile updated"],
   ["POST", /^\/users\/me\/google$/, "Google connected"],
   ["DELETE", /^\/transactions$/, "All transactions deleted"],
-  ["PUT", /^\/roles\/\d+\/permissions$/, "Permissions saved"],
-  ["PUT", /^\/budgets\/\d+\/limits\/\d+$/, "Limit saved"],
-  ["DELETE", /^\/budgets\/\d+\/limits\/\d+$/, "Limit removed"],
-  ["POST", /^\/goals\/\d+\/budgets$/, "Budget assigned to the goal"],
-  ["DELETE", /^\/goals\/\d+\/budgets\/\d+$/, "Budget removed from the goal"],
-  ["POST", /^\/goals\/\d+\/expenses$/, "Planned expense added"],
-  ["PATCH", /^\/goals\/\d+\/expenses\/\d+$/, "Planned expense updated"],
-  ["DELETE", /^\/goals\/\d+\/expenses\/\d+$/, "Planned expense removed"],
+  ["PUT", route("/roles/:id/permissions"), "Permissions saved"],
+  ["PUT", route("/budgets/:id/limits/:id"), "Limit saved"],
+  ["DELETE", route("/budgets/:id/limits/:id"), "Limit removed"],
+  ["POST", route("/goals/:id/budgets"), "Budget assigned to the goal"],
+  ["DELETE", route("/goals/:id/budgets/:id"), "Budget removed from the goal"],
+  ["POST", route("/goals/:id/expenses"), "Planned expense added"],
+  ["PATCH", route("/goals/:id/expenses/:id"), "Planned expense updated"],
+  ["DELETE", route("/goals/:id/expenses/:id"), "Planned expense removed"],
 ];
 
 // The success message for a request, or null when it shouldn't have one.
@@ -90,6 +93,7 @@ export const Services = {
   transactions: {
     ...resourceService("/transactions"),
     summary: () => api("/transactions/summary"),
+    sources: () => api("/transactions/sources"), // { cards, banks } to pay with, and what's left
     clear: () => api("/transactions", { method: "DELETE" }),
   },
   google: {
@@ -111,6 +115,7 @@ export const Services = {
     removeLimit: (id, categoryId) => api(`/budgets/${id}/limits/${categoryId}`, { method: "DELETE" }),
   },
   cards: resourceService("/cards"),
+  debtors: resourceService("/debtors"),
   categories: {
     ...resourceService("/categories"),
     options: () => api("/categories/options"), // the user's categories by name, for dropdowns

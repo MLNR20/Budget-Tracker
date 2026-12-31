@@ -1,3 +1,4 @@
+from uuid import UUID
 from datetime import datetime
 from decimal import Decimal
 
@@ -9,8 +10,8 @@ ICON_PATTERN = r"^[a-z0-9-]{1,50}$"
 
 
 class CardCreate(BaseModel):
-    budget_id: int
-    bank_id: int | None = None
+    budget_id: UUID
+    bank_id: UUID | None = None
     name: str = Field(min_length=1, max_length=100)
     amount: Decimal = Field(default=Decimal("0.00"), ge=0, max_digits=12, decimal_places=2)
     balance: Decimal = Field(default=Decimal("0.00"), ge=0, max_digits=12, decimal_places=2)
@@ -18,7 +19,7 @@ class CardCreate(BaseModel):
 
 
 class CardUpdate(BaseModel):
-    bank_id: int | None = None  # sent as null to unlink the bank
+    bank_id: UUID | None = None  # sent as null to unlink the bank
     name: str | None = Field(default=None, min_length=1, max_length=100)
     amount: Decimal | None = Field(default=None, ge=0, max_digits=12, decimal_places=2)
     icon: str | None = Field(default=None, pattern=ICON_PATTERN)
@@ -28,13 +29,14 @@ class CardUpdate(BaseModel):
 class CardResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
-    id: int
-    user_id: int
-    budget_id: int
-    bank_id: int | None
+    id: UUID
+    user_id: UUID
+    budget_id: UUID
+    bank_id: UUID | None
     name: str
     amount: Decimal
-    balance: Decimal
+    balance: Decimal  # what it started with
+    available: Decimal  # with its transactions
     icon: str
     date_created: datetime
     date_updated: datetime

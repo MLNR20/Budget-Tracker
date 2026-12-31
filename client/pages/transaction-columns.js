@@ -11,6 +11,14 @@ export const transactionColumns = {
   },
   description: { label: "Description", sortKey: "description", render: (t) => escapeHtml(t.description) },
   category: { label: "Category", sortKey: "category", render: (t) => badge(t.category) },
+  paidWith: {
+    label: "Card or bank",
+    render: (t) => {
+      const name = t.card_name ?? t.bank_name;
+      if (!name) return `<span class="text-slate-400">&ndash;</span>`;
+      return `<span class="whitespace-nowrap"><i class="bi bi-${t.card_name ? "credit-card" : "bank"} mr-1 text-slate-400"></i>${escapeHtml(name)}</span>`;
+    },
+  },
   budget: { label: "Budget", render: (t) => (t.budget_name ? escapeHtml(t.budget_name) : `<span class="text-slate-400">&ndash;</span>`) },
   type: {
     label: "Type",

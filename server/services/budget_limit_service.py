@@ -1,3 +1,4 @@
+from uuid import UUID
 from datetime import datetime, time, timezone
 from decimal import Decimal
 from zoneinfo import ZoneInfo
@@ -36,13 +37,13 @@ class BudgetLimitService:
         self.budgets = budgets
         self.categories = categories
 
-    def budget(self, budget_id: int, user_id: int) -> Budget:
+    def budget(self, budget_id: UUID, user_id: UUID) -> Budget:
         budget = self.budgets.get_for_user(budget_id, user_id)
         if budget is None:
             raise NotFoundError("Budget not found")
         return budget
 
-    def list(self, budget_id: int, user_id: int) -> list[BudgetLimitResponse]:
+    def list(self, budget_id: UUID, user_id: UUID) -> list[BudgetLimitResponse]:
         self.budget(budget_id, user_id)
         start, end = month_of(datetime.now(timezone.utc))
         result = []
@@ -56,7 +57,7 @@ class BudgetLimitService:
             )
         return result
 
-    def set(self, budget_id: int, user_id: int, category_id: int, amount: Decimal) -> None:
+    def set(self, budget_id: UUID, user_id: UUID, category_id: UUID, amount: Decimal) -> None:
         self.budget(budget_id, user_id)
         self.categories.get(category_id, user_id)  # someone else's category is "not found"
         existing = self.limits.find(budget_id, category_id)
@@ -65,7 +66,7 @@ class BudgetLimitService:
         else:
             self.limits.update(existing, {"amount": amount})
 
-    def remove(self, budget_id: int, user_id: int, category_id: int) -> None:
+    def remove(self, budget_id: UUID, user_id: UUID, category_id: UUID) -> None:
         self.budget(budget_id, user_id)
         limit = self.limits.find(budget_id, category_id)
         if limit is None:
@@ -75,7 +76,7 @@ class BudgetLimitService:
     def ensure_within(
         self,
         budget: Budget,
-        category_id: int | None,
+        category_id: UUID | None,
         category: str,
         amount: Decimal,
         moment: datetime,

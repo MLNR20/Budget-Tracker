@@ -1,3 +1,4 @@
+import uuid
 from datetime import date
 from decimal import Decimal
 
@@ -12,10 +13,10 @@ class GoalExpense(BaseEntity):
 
     __tablename__ = "goal_expenses"
 
-    user_id: Mapped[int] = mapped_column(
+    user_id: Mapped[uuid.UUID] = mapped_column(
         ForeignKey("users.id", ondelete="CASCADE"), index=True, nullable=False
     )
-    goal_id: Mapped[int] = mapped_column(
+    goal_id: Mapped[uuid.UUID] = mapped_column(
         ForeignKey("goals.id", ondelete="CASCADE"), index=True, nullable=False
     )
     description: Mapped[str] = mapped_column(String(200), nullable=False)

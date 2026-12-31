@@ -1,3 +1,4 @@
+from uuid import UUID
 from sqlalchemy import delete, select, update
 
 from entities.base_entity import utc_now
@@ -11,7 +12,7 @@ class PasswordResetTokenRepository(BaseRepository[PasswordResetToken]):
     def get_by_hash(self, token_hash: str) -> PasswordResetToken | None:
         return self.first(token_hash=token_hash)
 
-    def latest_for_user(self, user_id: int) -> PasswordResetToken | None:
+    def latest_for_user(self, user_id: UUID) -> PasswordResetToken | None:
         stmt = (
             select(PasswordResetToken)
             .where(PasswordResetToken.user_id == user_id)
@@ -20,7 +21,7 @@ class PasswordResetTokenRepository(BaseRepository[PasswordResetToken]):
         )
         return self.session.scalars(stmt).first()
 
-    def mark_all_used_for_user(self, user_id: int) -> None:
+    def mark_all_used_for_user(self, user_id: UUID) -> None:
         """Invalidate every outstanding reset link for the user."""
         self.session.execute(
             update(PasswordResetToken)

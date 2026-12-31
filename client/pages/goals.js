@@ -342,7 +342,7 @@ function mountExpenseForm(host, goal) {
     onSubmit: async (values) => {
       const updated = await Services.goals.addExpense(goal.id, values);
       // Show the page the new expense landed on (they are ordered by date).
-      const newest = Math.max(...updated.expenses.map((e) => e.id));
+      const newest = updated.expenses.map((e) => e.id).sort().at(-1); // ids sort by age
       const index = updated.expenses.findIndex((e) => e.id === newest);
       const size = goalsState.expensePosition.page_size;
       goalsState.expensePosition.page = Math.floor(index / size) + 1;
@@ -490,7 +490,7 @@ $("goal-detail").addEventListener("submit", (e) => {
   if (!form) return;
   e.preventDefault();
   goalAction(() =>
-    Services.goals.assignBudget(goalsState.openId, Number(form.elements.budget_id.value))
+    Services.goals.assignBudget(goalsState.openId, form.elements.budget_id.value)
   );
 });
 

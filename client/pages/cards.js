@@ -4,7 +4,7 @@ import { $, escapeHtml, money } from "../core/dom.js";
 import { CARD_ICONS, CARD_ICON_KEYWORDS, safeIcon } from "../core/icons.js";
 import { can } from "../core/permissions.js";
 import { onShow, onSignOut } from "../core/views.js";
-import { amountField, balanceField, cents, iconTile, searchControl } from "./shared.js";
+import { amountField, balanceField, cents, iconTile, moneyHtml, searchControl } from "./shared.js";
 
 /* The Cards page. */
 
@@ -59,9 +59,8 @@ export async function bankFields(card = null) {
   ];
 }
 
-// What the card API takes: the bank's id as a number, or null for none.
-export const withBankId = (values) =>
-  values.bank_id ? { ...values, bank_id: Number(values.bank_id) } : values;
+// What the card API takes: the bank's id, or null for none.
+export const withBankId = (values) => ("bank_id" in values ? { ...values, bank_id: values.bank_id || null } : values);
 
 export const confirmCardDelete = () => "Delete this card? Its amount goes back to the budget.";
 
@@ -99,7 +98,7 @@ const cardsPage = createCrudPage($("view-cards"), {
         label: "Balance",
         sortKey: "balance",
         align: "right",
-        render: (c) => `<span class="whitespace-nowrap">${money(c.balance)}</span>`,
+        render: (c) => moneyHtml(c.available),
       },
     ],
     controls: [
@@ -133,11 +132,11 @@ const cardsPage = createCrudPage($("view-cards"), {
         balanceField(card?.balance),
       ],
       onChange: (values, form) => {
-        const budget = budgets.find((b) => b.id === Number(values.budget_id));
+        const budget = budgets.find((b) => b.id === values.budget_id);
         form.setHint("budget_id", budget ? `${money(leftToSplit(budget, card))} left to split.` : "");
       },
       toPayload: ({ budget_id, ...values }) =>
-        card ? withBankId(values) : { ...withBankId(values), budget_id: Number(budget_id) },
+        card ? withBankId(values) : { ...withBankId(values), budget_id },
     };
   },
   confirmDelete: confirmCardDelete,
@@ -148,7 +147,7 @@ async function loadCardsView() {
     const budgets = await Services.budgets.options();
     cardsPage.table.setOptions("budget_id", budgetFilterOptions(budgets));
     const chosen = cardsPage.table.query().budget_id;
-    if (chosen && !budgets.some((b) => b.id === Number(chosen))) {
+    if (chosen && !budgets.some((b) => b.id === chosen)) {
       return cardsPage.table.setQuery({ budget_id: "" }); // that budget was deleted
     }
     cardsPage.load();

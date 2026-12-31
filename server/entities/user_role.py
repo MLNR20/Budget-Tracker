@@ -1,3 +1,4 @@
+import uuid
 from sqlalchemy import ForeignKey
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -9,9 +10,9 @@ class UserRole(BaseEntity):
 
     __tablename__ = "user_roles"
 
-    user_id: Mapped[int] = mapped_column(
+    user_id: Mapped[uuid.UUID] = mapped_column(
         ForeignKey("users.id", ondelete="CASCADE"), unique=True, index=True, nullable=False
     )
-    role_id: Mapped[int] = mapped_column(
+    role_id: Mapped[uuid.UUID] = mapped_column(
         ForeignKey("roles.id", ondelete="CASCADE"), index=True, nullable=False
     )

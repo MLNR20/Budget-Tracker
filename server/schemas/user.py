@@ -1,3 +1,4 @@
+from uuid import UUID
 from datetime import datetime
 
 from pydantic import BaseModel, ConfigDict, EmailStr, Field
@@ -27,7 +28,7 @@ class UserResponse(BaseModel):
 
     model_config = ConfigDict(from_attributes=True)
 
-    id: int
+    id: UUID
     first_name: str
     last_name: str
     email: EmailStr
@@ -98,8 +99,8 @@ class RefreshTokenResponse(BaseModel):
 
     model_config = ConfigDict(from_attributes=True)
 
-    id: int
-    user_id: int
+    id: UUID
+    user_id: UUID
     expires_at: datetime
     revoked_at: datetime | None
     date_created: datetime
@@ -112,8 +113,8 @@ class PasswordResetTokenResponse(BaseModel):
 
     model_config = ConfigDict(from_attributes=True)
 
-    id: int
-    user_id: int
+    id: UUID
+    user_id: UUID
     expires_at: datetime
     used_at: datetime | None
     date_created: datetime

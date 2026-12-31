@@ -1,3 +1,4 @@
+from uuid import UUID
 from datetime import datetime
 from decimal import Decimal
 
@@ -7,8 +8,8 @@ from pydantic import BaseModel
 class ExpenseResponse(BaseModel):
     """One user's expense, as an administrator sees it."""
 
-    id: int
-    user_id: int
+    id: UUID
+    user_id: UUID
     user_name: str
     user_email: str
     description: str
@@ -18,7 +19,7 @@ class ExpenseResponse(BaseModel):
 
 
 class Spender(BaseModel):
-    id: int
+    id: UUID
     name: str
     email: str
 

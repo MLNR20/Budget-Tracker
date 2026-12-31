@@ -1,3 +1,4 @@
+from uuid import UUID
 import math
 from datetime import date
 from decimal import Decimal
@@ -89,11 +90,11 @@ class GoalService:
 
     # ---- goals ----
 
-    def list(self, user_id: int) -> list[GoalResponse]:
+    def list(self, user_id: UUID) -> list[GoalResponse]:
         return self._responses(self.goals.list_for_user(user_id), user_id)
 
     def page(
-        self, user_id: int, params: PageParams, is_achieved: bool | None = None
+        self, user_id: UUID, params: PageParams, is_achieved: bool | None = None
     ) -> Page[GoalResponse]:
         return PaginationService(self.goals).page(
             params,
@@ -102,7 +103,7 @@ class GoalService:
             is_achieved=is_achieved,
         )
 
-    def _responses(self, goals: Sequence[Goal], user_id: int):
+    def _responses(self, goals: Sequence[Goal], user_id: UUID):
         """Goals with their computed progress summaries."""
         budgets_by_id = {b.id: b for b in self.budgets.list_for_user(user_id, limit=5000)}
         links = self.links.list_for_user(user_id)
@@ -118,14 +119,14 @@ class GoalService:
             for g in goals
         ]
 
-    def get(self, goal_id: int, user_id: int) -> GoalDetail:
+    def get(self, goal_id: UUID, user_id: UUID) -> GoalDetail:
         return self._detail(self._goal(goal_id, user_id), user_id)
 
-    def create(self, user_id: int, data: GoalCreate) -> GoalDetail:
+    def create(self, user_id: UUID, data: GoalCreate) -> GoalDetail:
         goal = self.goals.add(Goal(user_id=user_id, **data.model_dump()))
         return self._detail(goal, user_id)
 
-    def update(self, goal_id: int, user_id: int, data: GoalUpdate) -> GoalDetail:
+    def update(self, goal_id: UUID, user_id: UUID, data: GoalUpdate) -> GoalDetail:
         goal = self._goal(goal_id, user_id)
         # target_date and plan may be sent as null to clear them; the rest must not be null.
         values = {
@@ -149,13 +150,13 @@ class GoalService:
         self.goals.update(goal, values)
         return self._detail(goal, user_id)
 
-    def delete(self, goal_id: int, user_id: int) -> None:
+    def delete(self, goal_id: UUID, user_id: UUID) -> None:
         """Deletes the goal, its expense list and its budget assignments. The budgets stay."""
         self.goals.delete(self._goal(goal_id, user_id))
 
     # ---- budgets assigned to a goal ----
 
-    def assign_budget(self, goal_id: int, user_id: int, budget_id: int) -> GoalDetail:
+    def assign_budget(self, goal_id: UUID, user_id: UUID, budget_id: UUID) -> GoalDetail:
         goal = self._goal(goal_id, user_id)
         if self.budgets.get_for_user(budget_id, user_id) is None:
             raise NotFoundError("Budget not found")
@@ -171,7 +172,7 @@ class GoalService:
         self.links.add(GoalBudget(user_id=user_id, goal_id=goal.id, budget_id=budget_id))
         return self._detail(goal, user_id)
 
-    def unassign_budget(self, goal_id: int, user_id: int, budget_id: int) -> GoalDetail:
+    def unassign_budget(self, goal_id: UUID, user_id: UUID, budget_id: UUID) -> GoalDetail:
         goal = self._goal(goal_id, user_id)
         link = self.links.get_link(goal.id, budget_id, user_id)
         if link is None:
@@ -181,14 +182,14 @@ class GoalService:
 
     # ---- expense list ----
 
-    def add_expense(self, goal_id: int, user_id: int, data: GoalExpenseCreate) -> GoalDetail:
+    def add_expense(self, goal_id: UUID, user_id: UUID, data: GoalExpenseCreate) -> GoalDetail:
         goal = self._goal(goal_id, user_id)
         self._check_date_in_range(goal, data.planned_date)
         self.expenses.add(GoalExpense(user_id=user_id, goal_id=goal.id, **data.model_dump()))
         return self._detail(goal, user_id)
 
     def update_expense(
-        self, goal_id: int, expense_id: int, user_id: int, data: GoalExpenseUpdate
+        self, goal_id: UUID, expense_id: UUID, user_id: UUID, data: GoalExpenseUpdate
     ) -> GoalDetail:
         goal = self._goal(goal_id, user_id)
         expense = self.expenses.get_for_goal(expense_id, goal.id, user_id)
@@ -204,7 +205,7 @@ class GoalService:
         self.expenses.update(expense, values)
         return self._detail(goal, user_id)
 
-    def delete_expense(self, goal_id: int, expense_id: int, user_id: int) -> GoalDetail:
+    def delete_expense(self, goal_id: UUID, expense_id: UUID, user_id: UUID) -> GoalDetail:
         goal = self._goal(goal_id, user_id)
         expense = self.expenses.get_for_goal(expense_id, goal.id, user_id)
         if expense is None:
@@ -214,7 +215,7 @@ class GoalService:
 
     # ---- helpers ----
 
-    def _goal(self, goal_id: int, user_id: int) -> Goal:
+    def _goal(self, goal_id: UUID, user_id: UUID) -> Goal:
         goal = self.goals.get_for_user(goal_id, user_id)
         if goal is None:
             raise NotFoundError("Goal not found")
@@ -235,7 +236,7 @@ class GoalService:
             }
         )
 
-    def _detail(self, goal: Goal, user_id: int) -> GoalDetail:
+    def _detail(self, goal: Goal, user_id: UUID) -> GoalDetail:
         links = [l for l in self.links.list_for_user(user_id) if l.goal_id == goal.id]
         budgets_by_id = {b.id: b for b in self.budgets.list_for_user(user_id, limit=5000)}
         budgets = [budgets_by_id[l.budget_id] for l in links if l.budget_id in budgets_by_id]

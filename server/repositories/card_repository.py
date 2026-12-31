@@ -1,3 +1,4 @@
+from uuid import UUID
 from entities.budget import Budget
 from entities.bank import Bank
 from entities.balance import Balance
@@ -24,24 +25,26 @@ class CardRepository(BaseRepository[Card]):
         / func.nullif(
             select(Budget.current_amount).where(Budget.id == Card.budget_id).scalar_subquery(), 0
         ),
+        # What is shown as the balance: the starting balance plus the card's transactions.
         "balance": func.coalesce(
             select(Balance.amount).where(Balance.card_id == Card.id).scalar_subquery(), 0
-        ),
+        )
+        + Card.net,
     }
     searchable = (Card.name,)
 
-    def get_for_user(self, card_id: int, user_id: int) -> Card | None:
+    def get_for_user(self, card_id: UUID, user_id: UUID) -> Card | None:
         return self.first(id=card_id, user_id=user_id)
 
     def list_for_user(
-        self, user_id: int, budget_id: int | None = None, skip: int = 0, limit: int = 100
+        self, user_id: UUID, budget_id: UUID | None = None, skip: int = 0, limit: int = 100
     ) -> Sequence[Card]:
         filters = {"user_id": user_id}
         if budget_id is not None:
             filters["budget_id"] = budget_id
         return self.list(skip=skip, limit=limit, **filters)
 
-    def allocated_by_budget(self, user_id: int) -> dict[int, Decimal]:
+    def allocated_by_budget(self, user_id: UUID) -> dict[UUID, Decimal]:
         """Budget id -> sum of its card amounts, for every budget of the user that has cards."""
         stmt = (
             select(Card.budget_id, func.sum(Card.amount))
@@ -50,7 +53,7 @@ class CardRepository(BaseRepository[Card]):
         )
         return dict(self.session.execute(stmt).tuples().all())
 
-    def allocated_total(self, budget_id: int, exclude_card_id: int | None = None) -> Decimal:
+    def allocated_total(self, budget_id: UUID, exclude_card_id: UUID | None = None) -> Decimal:
         """Sum of card amounts already split out of a budget."""
         cards = self.list(limit=10_000, budget_id=budget_id)
         return sum(

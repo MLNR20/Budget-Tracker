@@ -5,7 +5,7 @@ import { $, escapeHtml, money } from "../core/dom.js";
 import { safeIcon } from "../core/icons.js";
 import { onShow, onSignOut } from "../core/views.js";
 import { bankFields, cardNameField, confirmCardDelete, iconField, withBankId } from "./cards.js";
-import { amountField, balanceField, cents, searchControl } from "./shared.js";
+import { amountField, balanceField, cents, moneyHtml, searchControl } from "./shared.js";
 
 /* The Budgets page. */
 
@@ -22,7 +22,7 @@ function budgetSplitHtml(budget) {
       <div class="mb-1 h-2 overflow-hidden rounded-full bg-slate-100">
         <div class="h-full rounded-full bg-blue-500" style="width: ${pct}%"></div>
       </div>
-      <p class="text-xs text-slate-500">${money(allocated)} split &middot; ${money(cents(total - allocated))} left</p>
+      <p class="text-xs text-slate-500">${money(allocated)} split &middot; ${money(cents(total - allocated))} not split</p>
     </div>`;
 }
 
@@ -84,6 +84,8 @@ const budgetsPage = createCrudPage($("budgets-list-view"), {
         sortKey: "amount",
         render: (b) => `<span class="whitespace-nowrap font-semibold text-blue-600">${money(b.current_amount)}</span>`,
       },
+      { label: "Spent", sortKey: "spent", render: (b) => moneyHtml(b.spent) },
+      { label: "Left", sortKey: "left", render: (b) => `<span class="font-semibold">${moneyHtml(b.left)}</span>` },
       // One column, so the row actions stay on screen.
       { label: "Cards", render: (b) => `${budgetSplitHtml(b)}<div class="mt-2">${budgetCardChips(b)}</div>` },
     ],
@@ -190,7 +192,7 @@ function openBudget(budget) {
   detailPage?.reset();
   detailPage = createCrudPage($("budget-detail"), {
     title: budget.name,
-    description: `${money(budget.current_amount)} in this budget. Each bar shows what ${month} has used.`,
+    description: `${money(budget.left)} left of ${money(budget.current_amount)}. Each bar shows what ${month} has used.`,
     parent: { label: "Budgets", onClick: showBudgetList },
     addLabel: "Add limit",
     needs: "budgets:edit",

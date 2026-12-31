@@ -1,3 +1,4 @@
+from uuid import UUID
 from fastapi import APIRouter, status
 
 from dependencies import CategorySvc, CurrentUser, Paging, allow
@@ -36,7 +37,7 @@ def page_categories(current_user: CurrentUser, service: CategorySvc, paging: Pag
     "/{category_id}", response_model=CategoryResponse, dependencies=[allow("categories:edit")]
 )
 def update_category(
-    category_id: int, data: CategoryUpdate, current_user: CurrentUser, service: CategorySvc
+    category_id: UUID, data: CategoryUpdate, current_user: CurrentUser, service: CategorySvc
 ):
     """Renaming also renames it on the transactions and recurring rules filed under it."""
     return service.update(category_id, current_user.id, data)
@@ -46,5 +47,5 @@ def update_category(
     "/{category_id}", status_code=status.HTTP_204_NO_CONTENT,
     dependencies=[allow("categories:delete")],
 )
-def delete_category(category_id: int, current_user: CurrentUser, service: CategorySvc):
+def delete_category(category_id: UUID, current_user: CurrentUser, service: CategorySvc):
     service.delete(category_id, current_user.id)

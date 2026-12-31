@@ -1,3 +1,4 @@
+from uuid import UUID
 from datetime import datetime
 
 from sqlalchemy import func, select
@@ -9,7 +10,7 @@ from repositories.base import BaseRepository
 class PageVisitRepository(BaseRepository[PageVisit]):
     model = PageVisit
 
-    def stats(self, page_ids: list[int]) -> dict[int, tuple[int, datetime]]:
+    def stats(self, page_ids: list[UUID]) -> dict[UUID, tuple[int, datetime]]:
         """`{page_id: (times opened, last opened)}` for the pages that have been opened."""
         stmt = (
             select(PageVisit.page_id, func.count(), func.max(PageVisit.date_created))

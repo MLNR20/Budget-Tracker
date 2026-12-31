@@ -1,3 +1,4 @@
+from uuid import UUID
 from datetime import date, datetime, time, timedelta, timezone, tzinfo
 from math import ceil
 from typing import Any, Generic, Sequence, TypeVar
@@ -27,7 +28,7 @@ class BaseRepository(Generic[T]):
     def __init__(self, session: Session):
         self.session = session
 
-    def get(self, entity_id: int) -> T | None:
+    def get(self, entity_id: UUID) -> T | None:
         return self.session.get(self.model, entity_id)
 
     def list(
@@ -106,6 +107,15 @@ class BaseRepository(Generic[T]):
         offset = (page - 1) * page_size
         rows = self.session.scalars(stmt.order_by(*order).offset(offset).limit(page_size)).all()
         return rows, total, page
+
+    def lock(self, entity_id: UUID) -> None:
+        """Hold the row until the transaction ends (SQLite ignores this)."""
+        self.session.execute(
+            select(self.model.id).where(self.model.id == entity_id).with_for_update()
+        )
+
+    def refresh(self, entity: T) -> None:
+        self.session.refresh(entity)
 
     def first(self, **filters: Any) -> T | None:
         return self.session.scalars(select(self.model).filter_by(**filters).limit(1)).first()

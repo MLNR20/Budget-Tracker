@@ -71,10 +71,14 @@ export const amountField = (value, extra = {}) => ({
   ...extra,
 });
 
-// A card's balance: zero or more.
+// Money left somewhere: red once it is below zero.
+export const moneyHtml = (value) =>
+  `<span class="whitespace-nowrap ${Number(value) < 0 ? "text-red-600" : ""}">${money(value)}</span>`;
+
+// What a card or bank had before any transactions were linked to it: zero or more.
 export const balanceField = (value = "0.00") => ({
   name: "balance",
-  label: "Balance",
+  label: "Starting balance",
   type: "number",
   min: 0,
   step: "0.01",

@@ -9,6 +9,7 @@ import os
 import sys
 import tempfile
 import unittest
+import uuid
 from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal
 from pathlib import Path
@@ -28,7 +29,10 @@ from sqlalchemy import inspect, select, text
 
 import entities  # noqa: F401  (registers every table)
 from database import Base, SessionLocal, alembic_config, engine, init_db
+from entities.bank import Bank
 from entities.budget import Budget
+from entities.card import Card
+from entities.ids import new_id
 from entities.category import DEFAULT_CATEGORIES
 from entities.role import ADMIN_ROLE, USER_ROLE, Role
 from entities.transaction import Transaction, TransactionType
@@ -36,6 +40,9 @@ from entities.user import User
 from entities.user_role import UserRole
 from migrations.baseline_schema import metadata as baseline
 from repositories import (
+    BankRepository,
+    CardRepository,
+    DebtorRepository,
     BudgetLimitRepository,
     BudgetRepository,
     CategoryRepository,
@@ -44,11 +51,14 @@ from repositories import (
     UserRoleRepository,
 )
 from schemas.category import CategoryCreate, CategoryUpdate
+from schemas.debtor import DebtorCreate, DebtorUpdate
 from schemas.transaction import TransactionCreate, TransactionUpdate
 from schemas.expense import ExpenseResponse
 from schemas.pagination import PageParams
 from services.budget_limit_service import BudgetLimitService
 from services.category_service import CategoryService
+from services.debtor_service import DebtorService
+from services.funds_service import FundsService
 from services.clock import local_today
 from services.exceptions import BusinessRuleError, NotFoundError
 from services.pagination import PaginationService
@@ -86,6 +96,11 @@ def new_user(session, email: str) -> User:
     session.add(user)
     session.commit()
     return user
+
+
+def transaction_service(session, categories, limits) -> TransactionService:
+    funds = FundsService(CardRepository(session), BankRepository(session))
+    return TransactionService(TransactionRepository(session), categories, limits, funds)
 
 
 class MigrationTests(unittest.TestCase):
@@ -230,9 +245,7 @@ class CategoryAndLimitTests(unittest.TestCase):
         self.limits = BudgetLimitService(
             BudgetLimitRepository(self.session), BudgetRepository(self.session), self.categories
         )
-        self.transactions = TransactionService(
-            TransactionRepository(self.session), self.categories, self.limits
-        )
+        self.transactions = transaction_service(self.session, self.categories, self.limits)
         budget = Budget(user_id=self.user, name="Groceries", current_amount=Decimal("5000"))
         self.session.add(budget)
         self.session.commit()
@@ -305,10 +318,139 @@ class CategoryAndLimitTests(unittest.TestCase):
             self.spend("5", transaction_date=local_today() + timedelta(days=3))
 
 
+class MoneySourceTests(unittest.TestCase):
+    """Spending from a card, a bank and a budget."""
+
+    def setUp(self):
+        empty_database()
+        init_db()
+        self.session = SessionLocal()
+        self.addCleanup(self.session.close)
+        self.user = new_user(self.session, "money@example.com").id
+        categories = CategoryService(CategoryRepository(self.session))
+        limits = BudgetLimitService(
+            BudgetLimitRepository(self.session), BudgetRepository(self.session), categories
+        )
+        self.transactions = transaction_service(self.session, categories, limits)
+        self.bank = self.add(Bank(user_id=self.user, name="BDO", balance=Decimal("1000")))
+        self.budget = self.add(
+            Budget(user_id=self.user, name="Groceries", current_amount=Decimal("500"))
+        )
+        self.card = self.add(
+            Card(
+                user_id=self.user, budget_id=self.budget.id, bank_id=self.bank.id, name="Debit",
+                amount=Decimal("500"), balance=Decimal("300"),
+            )
+        )
+
+    def add(self, row):
+        self.session.add(row)
+        self.session.commit()
+        return row
+
+    def record(self, amount, **more):
+        data = {"description": "x", "amount": amount, "type": "expense", "category": "Food", **more}
+        return self.transactions.create(self.user, TransactionCreate(**data))
+
+    def money(self):
+        """(left on the card, in the bank, in the budget)"""
+        self.session.expire_all()
+        return self.card.available, self.bank.available, self.budget.left
+
+    def test_a_card_expense_reduces_the_card_its_bank_and_its_budget(self):
+        spent = self.record("100", card_id=self.card.id)
+        self.assertEqual((spent.bank_id, spent.budget_id), (self.bank.id, self.budget.id))
+        self.assertEqual(self.money(), (Decimal("200"), Decimal("900"), Decimal("400")))
+
+    def test_a_bank_expense_reduces_only_the_bank_and_income_adds(self):
+        self.record("100", bank_id=self.bank.id)
+        self.record("50", type="income", card_id=self.card.id, category="Salary")
+        self.assertEqual(self.money(), (Decimal("350"), Decimal("950"), Decimal("500")))
+
+    def test_more_than_is_there_is_refused(self):
+        with self.assertRaises(BusinessRuleError) as refused:
+            self.record("300.01", card_id=self.card.id)
+        self.assertIn("₱300.00 is available", refused.exception.message)
+        self.record("300", card_id=self.card.id)  # all of it is allowed
+        self.assertEqual(self.money()[0], Decimal("0"))
+
+    def test_editing_and_deleting_give_the_money_back(self):
+        spent = self.record("300", card_id=self.card.id)
+        self.transactions.update(spent.id, self.user, TransactionUpdate(description="same money"))
+        self.transactions.update(spent.id, self.user, TransactionUpdate(amount="100"))
+        self.assertEqual(self.money(), (Decimal("200"), Decimal("900"), Decimal("400")))
+        with self.assertRaises(BusinessRuleError):
+            self.transactions.update(spent.id, self.user, TransactionUpdate(amount="301"))
+        # Moved to the bank: the card gets its money back.
+        self.transactions.update(
+            spent.id, self.user, TransactionUpdate(card_id=None, bank_id=self.bank.id, budget_id=None)
+        )
+        self.assertEqual(self.money(), (Decimal("300"), Decimal("900"), Decimal("500")))
+        self.transactions.delete(spent.id, self.user)
+        self.assertEqual(self.money(), (Decimal("300"), Decimal("1000"), Decimal("500")))
+
+    def test_a_card_keeps_its_own_budget_and_income_has_none(self):
+        other = self.add(Budget(user_id=self.user, name="Other", current_amount=Decimal("1")))
+        with self.assertRaises(BusinessRuleError):
+            self.record("5", card_id=self.card.id, budget_id=other.id)
+        spent = self.record("5", card_id=self.card.id)
+        self.transactions.update(spent.id, self.user, TransactionUpdate(type="income"))
+        self.assertIsNone(spent.budget_id)
+
+    def test_someone_elses_card_or_bank_is_not_found(self):
+        self.user = new_user(self.session, "thief@example.com").id
+        for source in ({"card_id": self.card.id}, {"bank_id": self.bank.id}):
+            with self.assertRaises(NotFoundError):
+                self.record("1", **source)
+
+
+class DebtorTests(unittest.TestCase):
+    def setUp(self):
+        empty_database()
+        init_db()
+        self.session = SessionLocal()
+        self.addCleanup(self.session.close)
+        self.user = new_user(self.session, "debtors@example.com").id
+        self.debtors = DebtorService(DebtorRepository(self.session))
+
+    def test_names_are_trimmed_and_the_number_can_be_cleared(self):
+        debtor = self.debtors.create(
+            self.user,
+            DebtorCreate(first_name=" Ana ", last_name="Cruz", contact_no="+63 917 123 4567"),
+        )
+        self.assertEqual(debtor.first_name, "Ana")
+        self.debtors.update(debtor.id, self.user, DebtorUpdate(contact_no=""))
+        self.assertIsNone(debtor.contact_no)
+        self.assertEqual(debtor.last_name, "Cruz")
+
+    def test_bad_values_are_refused(self):
+        for bad in (
+            {"first_name": " ", "last_name": "Cruz"},
+            {"first_name": "Ana", "last_name": "Cruz", "contact_no": "call me"},
+            {"first_name": "Ana", "last_name": "Cruz", "contact_no": "-------"},
+        ):
+            with self.assertRaises(ValueError):
+                DebtorCreate(**bad)
+
+    def test_someone_elses_debtor_is_not_found(self):
+        debtor = self.debtors.create(self.user, DebtorCreate(first_name="Ana", last_name="Cruz"))
+        with self.assertRaises(NotFoundError):
+            self.debtors.get(debtor.id, new_user(self.session, "nosy@example.com").id)
+
+
+class IdTests(unittest.TestCase):
+    def test_new_ids_are_guids_that_sort_in_the_order_they_were_made(self):
+        ids = [new_id() for _ in range(10000)]
+        self.assertEqual(ids, sorted(ids))
+        self.assertEqual(len(set(ids)), len(ids))
+        self.assertEqual({i.version for i in ids}, {7})
+        self.assertIsInstance(ids[0], uuid.UUID)
+
+
 class ExpenseReportTests(unittest.TestCase):
     def test_one_row_per_expense_with_the_readers_date(self):
         expense = ExpenseResponse(
-            id=1, user_id=1, user_name="Unit Test", user_email="unit@example.com",
+            id=new_id(), user_id=new_id(), user_name="Unit Test", user_email="unit@example.com",
             description="Lunch", category="Food", amount=Decimal("12.50"),
             transaction_date=datetime(2026, 1, 1, 23, 0, tzinfo=timezone.utc),
         )

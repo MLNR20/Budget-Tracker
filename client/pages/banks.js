@@ -4,7 +4,7 @@ import { $, escapeHtml } from "../core/dom.js";
 import { safeIcon } from "../core/icons.js";
 import { onShow, onSignOut } from "../core/views.js";
 import { iconField } from "./cards.js";
-import { iconTile, searchControl } from "./shared.js";
+import { balanceField, iconTile, moneyHtml, searchControl, utcDate } from "./shared.js";
 
 /* The Banks page. */
 
@@ -24,10 +24,11 @@ const banksPage = createCrudPage($("view-banks"), {
         sortKey: "name",
         render: (b) => `<div class="flex items-center gap-3">${iconTile(safeIcon(b.icon))}<span class="font-medium">${escapeHtml(b.name)}</span></div>`,
       },
+      { label: "Balance", sortKey: "balance", align: "right", render: (b) => moneyHtml(b.available) },
       {
         label: "Added",
         sortKey: "date",
-        render: (b) => escapeHtml(new Date(b.date_created).toLocaleDateString()),
+        render: (b) => escapeHtml(utcDate(b.date_created).toLocaleDateString()),
       },
     ],
     controls: [searchControl("Search banks")],
@@ -48,6 +49,7 @@ const banksPage = createCrudPage($("view-banks"), {
         requiredMessage: "Enter a bank name.",
         value: bank?.name,
       },
+      balanceField(bank?.balance),
     ],
   }),
   confirmDelete: (b) => `Delete the bank "${b.name}"?`,

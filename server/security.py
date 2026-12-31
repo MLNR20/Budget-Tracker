@@ -1,3 +1,4 @@
+from uuid import UUID
 import hashlib
 import secrets
 from datetime import datetime, timedelta, timezone
@@ -29,7 +30,7 @@ def verify_password(password: str, hashed: str | None) -> bool:
 
 # ---- access tokens: short-lived, stateless JWTs ----------------------------------------------
 
-def create_access_token(user_id: int) -> str:
+def create_access_token(user_id: UUID) -> str:
     now = datetime.now(timezone.utc)
     payload = {
         "sub": str(user_id),
@@ -40,13 +41,13 @@ def create_access_token(user_id: int) -> str:
     return jwt.encode(payload, SECRET_KEY, algorithm=ALGORITHM)
 
 
-def decode_access_token(token: str) -> int | None:
+def decode_access_token(token: str) -> UUID | None:
     """Returns the user id, or None if the token is invalid, expired, or not an access token."""
     try:
         payload = jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])
         if payload.get("type") != ACCESS_TOKEN_TYPE:
             return None
-        return int(payload["sub"])
+        return UUID(payload["sub"])
     except (jwt.InvalidTokenError, KeyError, ValueError):
         return None
 

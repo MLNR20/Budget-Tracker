@@ -1,3 +1,4 @@
+import uuid
 from sqlalchemy import Boolean, ForeignKey, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -10,10 +11,10 @@ class RolePagePermission(BaseEntity):
     __tablename__ = "role_page_permissions"
     __table_args__ = (UniqueConstraint("role_id", "page_id"),)
 
-    role_id: Mapped[int] = mapped_column(
+    role_id: Mapped[uuid.UUID] = mapped_column(
         ForeignKey("roles.id", ondelete="CASCADE"), index=True, nullable=False
     )
-    page_id: Mapped[int] = mapped_column(
+    page_id: Mapped[uuid.UUID] = mapped_column(
         ForeignKey("pages.id", ondelete="CASCADE"), index=True, nullable=False
     )
     can_view: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)

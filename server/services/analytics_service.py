@@ -1,3 +1,4 @@
+from uuid import UUID
 from collections import defaultdict
 from datetime import date, timedelta, timezone
 from decimal import Decimal
@@ -20,7 +21,7 @@ class AnalyticsService:
 
     def summary(
         self,
-        user_id: int,
+        user_id: UUID,
         type: TransactionType | None = TransactionType.expense,
         category: str | None = None,
         date_from: date | None = None,

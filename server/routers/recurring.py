@@ -1,3 +1,4 @@
+from uuid import UUID
 from fastapi import APIRouter, status
 
 from dependencies import CurrentUser, Paging, RecurringSvc, allow
@@ -48,7 +49,7 @@ def process_due(current_user: CurrentUser, service: RecurringSvc):
     "/{rule_id}", response_model=RecurringResponse,
     dependencies=[allow("recurring:edit")],
 )
-def update_rule(rule_id: int, data: RecurringUpdate, current_user: CurrentUser, service: RecurringSvc):
+def update_rule(rule_id: UUID, data: RecurringUpdate, current_user: CurrentUser, service: RecurringSvc):
     return service.update(rule_id, current_user.id, data)
 
 
@@ -56,6 +57,6 @@ def update_rule(rule_id: int, data: RecurringUpdate, current_user: CurrentUser, 
     "/{rule_id}", status_code=status.HTTP_204_NO_CONTENT,
     dependencies=[allow("recurring:delete")],
 )
-def delete_rule(rule_id: int, current_user: CurrentUser, service: RecurringSvc):
+def delete_rule(rule_id: UUID, current_user: CurrentUser, service: RecurringSvc):
     """Deletes the rule only; transactions it already created are kept."""
     service.delete(rule_id, current_user.id)

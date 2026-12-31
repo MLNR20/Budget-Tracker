@@ -1,3 +1,4 @@
+from uuid import UUID
 from entities.user_role import UserRole
 from entities.role import Role
 from typing import Iterable, Sequence
@@ -32,7 +33,7 @@ class UserRepository(BaseRepository[User]):
     def get_by_google_uid(self, uid: str) -> User | None:
         return self.first(google_uid=uid)
 
-    def get_many(self, ids: Iterable[int]) -> Sequence[User]:
+    def get_many(self, ids: Iterable[UUID]) -> Sequence[User]:
         """The users with these ids, by name."""
         stmt = select(User).where(User.id.in_(list(ids))).order_by(User.first_name, User.last_name)
         return self.session.scalars(stmt).all()

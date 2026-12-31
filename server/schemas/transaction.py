@@ -1,3 +1,4 @@
+from uuid import UUID
 from datetime import date, datetime
 from decimal import Decimal
 
@@ -12,7 +13,9 @@ class TransactionCreate(BaseModel):
     type: TransactionType
     category: str = Field(min_length=1, max_length=50)  # one of the user's categories
     transaction_date: date | None = None  # today when left out
-    budget_id: int | None = None  # expenses only
+    budget_id: UUID | None = None  # expenses only; a card sets this itself
+    card_id: UUID | None = None  # paid with this card (and from its bank)
+    bank_id: UUID | None = None  # or straight from this bank
 
 
 class TransactionUpdate(BaseModel):
@@ -23,7 +26,10 @@ class TransactionUpdate(BaseModel):
     type: TransactionType | None = None
     category: str | None = Field(default=None, min_length=1, max_length=50)
     transaction_date: date | None = None
-    budget_id: int | None = None  # sent as null to take it out of its budget
+    budget_id: UUID | None = None  # sent as null to take it out of its budget
+    # Sending either of these replaces what it was paid with; null for both unlinks it.
+    card_id: UUID | None = None
+    bank_id: UUID | None = None
 
 
 class TransactionSummary(BaseModel):
@@ -39,15 +45,19 @@ class TransactionSummary(BaseModel):
 class TransactionResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
-    id: int
-    user_id: int
+    id: UUID
+    user_id: UUID
     description: str
     amount: Decimal
     type: TransactionType
     category: str
-    category_id: int | None
-    budget_id: int | None
+    category_id: UUID | None
+    budget_id: UUID | None
     budget_name: str | None
+    card_id: UUID | None
+    card_name: str | None
+    bank_id: UUID | None
+    bank_name: str | None
     transaction_date: datetime
     date_created: datetime
     date_updated: datetime

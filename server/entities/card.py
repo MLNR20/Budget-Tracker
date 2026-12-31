@@ -1,3 +1,4 @@
+import uuid
 from decimal import Decimal
 
 from sqlalchemy import ForeignKey, Numeric, String
@@ -12,14 +13,14 @@ class Card(BaseEntity):
 
     __tablename__ = "cards"
 
-    user_id: Mapped[int] = mapped_column(
+    user_id: Mapped[uuid.UUID] = mapped_column(
         ForeignKey("users.id", ondelete="CASCADE"), index=True, nullable=False
     )
-    budget_id: Mapped[int] = mapped_column(
+    budget_id: Mapped[uuid.UUID] = mapped_column(
         ForeignKey("budgets.id", ondelete="CASCADE"), index=True, nullable=False
     )
     # Many cards to one bank; optional, and cleared if the bank is deleted.
-    bank_id: Mapped[int | None] = mapped_column(
+    bank_id: Mapped[uuid.UUID | None] = mapped_column(
         ForeignKey("banks.id", ondelete="SET NULL"), index=True, nullable=True
     )
     bank: Mapped["Bank | None"] = relationship(back_populates="cards")
@@ -29,10 +30,15 @@ class Card(BaseEntity):
     # Portion of the budget's current_amount assigned to this card.
     amount: Mapped[Decimal] = mapped_column(Numeric(12, 2), default=Decimal("0.00"), nullable=False)
 
-    # One balance per card, saved and deleted with it.
+    # The balance the card started with. One per card, saved and deleted with it.
     balance_record: Mapped[Balance | None] = relationship(
         cascade="all, delete-orphan", passive_deletes=True, lazy="selectin"
     )
+
+    @property
+    def available(self) -> Decimal:
+        """The starting balance plus what transactions have added or taken (see entities.money)."""
+        return self.balance + Decimal(str(self.net or 0))
 
     @property
     def balance(self) -> Decimal:

@@ -1,8 +1,10 @@
+from uuid import UUID
 from fastapi import APIRouter, Query, status
 
 from dependencies import CurrentUser, Paging, TransactionSvc, allow
 from entities.transaction import TransactionType
 from schemas import (
+    MoneySources,
     Page,
     TransactionCreate,
     TransactionResponse,
@@ -48,6 +50,15 @@ def page_transactions(
 
 
 @router.get(
+    "/sources", response_model=MoneySources,
+    dependencies=[allow("transactions:view", "dashboard:view")],
+)
+def transaction_sources(current_user: CurrentUser, service: TransactionSvc):
+    """The cards and banks a transaction can be paid with, and what is left on each."""
+    return service.sources(current_user.id)
+
+
+@router.get(
     "/summary", response_model=TransactionSummary,
     dependencies=[allow("dashboard:view", "transactions:view")],
 )
@@ -61,7 +72,7 @@ def summarize_transactions(current_user: CurrentUser, service: TransactionSvc):
     dependencies=[allow("transactions:edit")],
 )
 def update_transaction(
-    transaction_id: int,
+    transaction_id: UUID,
     data: TransactionUpdate,
     current_user: CurrentUser,
     service: TransactionSvc,
@@ -73,7 +84,7 @@ def update_transaction(
     "/{transaction_id}", status_code=status.HTTP_204_NO_CONTENT,
     dependencies=[allow("transactions:delete", "dashboard:delete")],
 )
-def delete_transaction(transaction_id: int, current_user: CurrentUser, service: TransactionSvc):
+def delete_transaction(transaction_id: UUID, current_user: CurrentUser, service: TransactionSvc):
     service.delete(transaction_id, current_user.id)
 
 

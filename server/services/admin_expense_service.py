@@ -1,3 +1,4 @@
+from uuid import UUID
 from datetime import datetime, time, timezone
 from decimal import Decimal
 from typing import Sequence
@@ -33,7 +34,7 @@ class AdminExpenseService:
         self.users = users
 
     def page(
-        self, params: PageParams, user_id: int | None = None, category: str | None = None
+        self, params: PageParams, user_id: UUID | None = None, category: str | None = None
     ) -> Page[ExpenseResponse]:
         return PaginationService(self.transactions).page(
             params, self._responses,

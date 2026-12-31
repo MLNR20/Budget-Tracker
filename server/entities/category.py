@@ -1,3 +1,4 @@
+import uuid
 from sqlalchemy import ForeignKey, Index, String, func
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -12,7 +13,7 @@ class Category(BaseEntity):
 
     __tablename__ = "categories"
 
-    user_id: Mapped[int] = mapped_column(
+    user_id: Mapped[uuid.UUID] = mapped_column(
         ForeignKey("users.id", ondelete="CASCADE"), index=True, nullable=False
     )
     name: Mapped[str] = mapped_column(String(50), nullable=False)

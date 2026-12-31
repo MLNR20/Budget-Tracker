@@ -1,3 +1,4 @@
+from uuid import UUID
 from sqlalchemy import delete, update
 
 from entities.base_entity import utc_now
@@ -23,7 +24,7 @@ class RefreshTokenRepository(BaseRepository[RefreshToken]):
         token.revoked_at = utc_now()
         self.session.commit()
 
-    def revoke_all_for_user(self, user_id: int) -> None:
+    def revoke_all_for_user(self, user_id: UUID) -> None:
         self.session.execute(
             update(RefreshToken)
             .where(RefreshToken.user_id == user_id, RefreshToken.revoked_at.is_(None))

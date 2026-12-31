@@ -1,3 +1,4 @@
+from uuid import UUID
 from sqlalchemy import func, select, update
 from sqlalchemy.exc import IntegrityError
 
@@ -13,19 +14,19 @@ class CategoryRepository(BaseRepository[Category]):
     searchable = (Category.name,)
     default_order = (Category.name.asc(), Category.id.asc())
 
-    def get_for_user(self, category_id: int, user_id: int) -> Category | None:
+    def get_for_user(self, category_id: UUID, user_id: UUID) -> Category | None:
         return self.first(id=category_id, user_id=user_id)
 
-    def list_for_user(self, user_id: int) -> list[Category]:
+    def list_for_user(self, user_id: UUID) -> list[Category]:
         return list(self.list(limit=1000, order_by=self.default_order, user_id=user_id))
 
-    def by_name(self, user_id: int, name: str) -> Category | None:
+    def by_name(self, user_id: UUID, name: str) -> Category | None:
         stmt = select(Category).where(
             Category.user_id == user_id, func.lower(Category.name) == name.lower()
         )
         return self.session.scalars(stmt.limit(1)).first()
 
-    def count_for_user(self, user_id: int) -> int:
+    def count_for_user(self, user_id: UUID) -> int:
         stmt = select(func.count()).select_from(Category).where(Category.user_id == user_id)
         return self.session.scalar(stmt)
 
@@ -36,7 +37,7 @@ class CategoryRepository(BaseRepository[Category]):
         except IntegrityError:  # another request added them first
             self.session.rollback()
 
-    def names_in_use(self, user_id: int) -> list[str]:
+    def names_in_use(self, user_id: UUID) -> list[str]:
         """Category names already written on the user's transactions and recurring rules."""
         names: list[str] = []
         for model in (Transaction, RecurringTransaction):

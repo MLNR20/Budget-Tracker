@@ -1,3 +1,4 @@
+from uuid import UUID
 from fastapi import APIRouter, Depends, Response, status
 
 from dependencies import AdminUser, Paging, PermissionSvc, RoleSvc, require_admin
@@ -47,7 +48,7 @@ def export_roles(
 
 
 @router.delete("/{role_id}", status_code=status.HTTP_204_NO_CONTENT)
-def delete_role(role_id: int, service: RoleSvc):
+def delete_role(role_id: UUID, service: RoleSvc):
     """Soft delete: the row is kept and marked inactive."""
     service.soft_delete(role_id)
 
@@ -59,20 +60,20 @@ def create_role(data: RoleCreate, service: RoleSvc):
 
 
 @router.patch("/{role_id}", response_model=RoleResponse)
-def update_role(role_id: int, data: RoleUpdate, service: RoleSvc):
+def update_role(role_id: UUID, data: RoleUpdate, service: RoleSvc):
     return service.update(role_id, data)
 
 
 @router.post("/{role_id}/restore", status_code=status.HTTP_204_NO_CONTENT)
-def restore_role(role_id: int, service: RoleSvc):
+def restore_role(role_id: UUID, service: RoleSvc):
     service.restore(role_id)
 
 
 @router.get("/{role_id}/permissions", response_model=list[RolePermission])
-def read_role_permissions(role_id: int, permissions: PermissionSvc):
+def read_role_permissions(role_id: UUID, permissions: PermissionSvc):
     return permissions.role_permissions(role_id)
 
 
 @router.put("/{role_id}/permissions", status_code=status.HTTP_204_NO_CONTENT)
-def set_role_permissions(role_id: int, data: RolePermissionsUpdate, permissions: PermissionSvc):
+def set_role_permissions(role_id: UUID, data: RolePermissionsUpdate, permissions: PermissionSvc):
     permissions.set_role_permissions(role_id, data.permissions)

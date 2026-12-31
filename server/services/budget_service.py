@@ -1,3 +1,4 @@
+from uuid import UUID
 from decimal import Decimal
 from typing import Sequence
 
@@ -27,16 +28,16 @@ class BudgetService:
         self.cards = cards
         self.links = links
 
-    def get(self, budget_id: int, user_id: int) -> Budget:
+    def get(self, budget_id: UUID, user_id: UUID) -> Budget:
         budget = self.budgets.get_for_user(budget_id, user_id)
         if budget is None:
             raise NotFoundError("Budget not found")
         return budget
 
-    def list(self, user_id: int, skip: int = 0, limit: int = 100) -> Sequence[Budget]:
+    def list(self, user_id: UUID, skip: int = 0, limit: int = 100) -> Sequence[Budget]:
         return self.budgets.list_for_user(user_id, skip=skip, limit=limit)
 
-    def page(self, user_id: int, params: PageParams) -> Page[BudgetWithCards]:
+    def page(self, user_id: UUID, params: PageParams) -> Page[BudgetWithCards]:
         """Budgets with their cards, so a page can be drawn without fetching every card."""
 
         def with_cards(rows: Sequence[Budget]):
@@ -53,7 +54,7 @@ class BudgetService:
 
         return PaginationService(self.budgets).page(params, with_cards, user_id=user_id)
 
-    def options(self, user_id: int):
+    def options(self, user_id: UUID):
         """Every budget in brief: what's split into cards and which goal it funds."""
         allocated = self.cards.allocated_by_budget(user_id)
         goal_of = {link.budget_id: link.goal_id for link in self.links.list_for_user(user_id)}
@@ -68,10 +69,10 @@ class BudgetService:
             for b in self.budgets.list_for_user(user_id, limit=5000)
         ]
 
-    def create(self, user_id: int, data: BudgetCreate) -> Budget:
+    def create(self, user_id: UUID, data: BudgetCreate) -> Budget:
         return self.budgets.add(Budget(user_id=user_id, **data.model_dump()))
 
-    def update(self, budget_id: int, user_id: int, data: BudgetUpdate) -> Budget:
+    def update(self, budget_id: UUID, user_id: UUID, data: BudgetUpdate) -> Budget:
         budget = self.get(budget_id, user_id)
         values = data.model_dump(exclude_unset=True, exclude_none=True)
         if "current_amount" in values:
@@ -82,6 +83,6 @@ class BudgetService:
                 )
         return self.budgets.update(budget, values)
 
-    def delete(self, budget_id: int, user_id: int) -> None:
+    def delete(self, budget_id: UUID, user_id: UUID) -> None:
         """Hard delete; the budget's cards are removed with it."""
         self.budgets.delete(self.get(budget_id, user_id))

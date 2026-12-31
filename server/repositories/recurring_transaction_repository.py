@@ -1,3 +1,4 @@
+from uuid import UUID
 from datetime import date
 from typing import Iterable, Sequence
 
@@ -20,13 +21,13 @@ class RecurringTransactionRepository(BaseRepository[RecurringTransaction]):
     default_order = (RecurringTransaction.next_run_date.asc(), RecurringTransaction.id.asc())
     dated = "next_run_date"
 
-    def get_for_user(self, rule_id: int, user_id: int) -> RecurringTransaction | None:
+    def get_for_user(self, rule_id: UUID, user_id: UUID) -> RecurringTransaction | None:
         return self.first(id=rule_id, user_id=user_id)
 
-    def list_for_user(self, user_id: int) -> Sequence[RecurringTransaction]:
+    def list_for_user(self, user_id: UUID) -> Sequence[RecurringTransaction]:
         return self.list(limit=500, order_by=self.default_order, user_id=user_id)
 
-    def lock_due(self, user_id: int, today: date) -> Sequence[RecurringTransaction]:
+    def lock_due(self, user_id: UUID, today: date) -> Sequence[RecurringTransaction]:
         """Active rules that are due, locked for the rest of the transaction.
 
         skip_locked: if another request (say login and the dashboard at the same moment) is

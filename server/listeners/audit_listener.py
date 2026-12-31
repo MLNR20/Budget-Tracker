@@ -1,6 +1,7 @@
 import logging
 from dataclasses import dataclass
 from typing import Any, Callable
+from uuid import UUID
 
 from sqlalchemy.orm import Session
 
@@ -14,7 +15,7 @@ logger = logging.getLogger(__name__)
 class AuditEvent:
     payload: dict[str, Any]  # must already be free of secrets
     success: bool
-    sent_by_user_id: int | None
+    sent_by_user_id: UUID | None
 
 
 class AuditListener:

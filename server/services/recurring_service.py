@@ -1,3 +1,4 @@
+from uuid import UUID
 from datetime import timedelta
 from typing import Sequence
 
@@ -30,18 +31,18 @@ class RecurringTransactionService:
         self.recurring = recurring
         self.categories = categories
 
-    def get(self, rule_id: int, user_id: int) -> RecurringTransaction:
+    def get(self, rule_id: UUID, user_id: UUID) -> RecurringTransaction:
         rule = self.recurring.get_for_user(rule_id, user_id)
         if rule is None:
             raise NotFoundError("Recurring transaction not found")
         return rule
 
-    def list(self, user_id: int) -> Sequence[RecurringTransaction]:
+    def list(self, user_id: UUID) -> Sequence[RecurringTransaction]:
         return self.recurring.list_for_user(user_id)
 
     def page(
         self,
-        user_id: int,
+        user_id: UUID,
         params: PageParams,
         type: TransactionType | None = None,
         is_active: bool | None = None,
@@ -50,7 +51,7 @@ class RecurringTransactionService:
             params, user_id=user_id, type=type, is_active=is_active
         )
 
-    def create(self, user_id: int, data: RecurringCreate) -> RecurringTransaction:
+    def create(self, user_id: UUID, data: RecurringCreate) -> RecurringTransaction:
         if data.start_date < local_today() - timedelta(days=MAX_BACKFILL_DAYS):
             raise BusinessRuleError("The start date can't be more than a year in the past.", field="start_date")
         category = self.categories.resolve(user_id, data.category)
@@ -72,7 +73,7 @@ class RecurringTransactionService:
         self.recurring.session.refresh(rule)
         return rule
 
-    def update(self, rule_id: int, user_id: int, data: RecurringUpdate) -> RecurringTransaction:
+    def update(self, rule_id: UUID, user_id: UUID, data: RecurringUpdate) -> RecurringTransaction:
         rule = self.get(rule_id, user_id)
         # end_date may be sent as null to remove it; every other field must not be null.
         values = {
@@ -91,11 +92,11 @@ class RecurringTransactionService:
             self._skip_missed(rule)
         return rule
 
-    def delete(self, rule_id: int, user_id: int) -> None:
+    def delete(self, rule_id: UUID, user_id: UUID) -> None:
         """Removes the rule only. Transactions it already created stay."""
         self.recurring.delete(self.get(rule_id, user_id))
 
-    def process_due(self, user_id: int) -> int:
+    def process_due(self, user_id: UUID) -> int:
         """Create every transaction that is due (up to today) for this user's rules.
 
         Returns how many were created. Safe to call as often as you like: each rule's

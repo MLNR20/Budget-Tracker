@@ -1,3 +1,4 @@
+from uuid import UUID
 from datetime import datetime
 
 from pydantic import BaseModel, ConfigDict, EmailStr, Field
@@ -14,7 +15,7 @@ class Access(BaseModel):
 class RoleResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
-    id: int
+    id: UUID
     name: str
     description: str
     date_created: datetime
@@ -26,7 +27,7 @@ class RoleOption(BaseModel):
 
     model_config = ConfigDict(from_attributes=True)
 
-    id: int
+    id: UUID
     name: str
 
 
@@ -61,7 +62,7 @@ class RolePermissionsUpdate(BaseModel):
 class AccountResponse(BaseModel):
     """An account as an administrator sees it. Never includes the password hash."""
 
-    id: int
+    id: UUID
     first_name: str
     last_name: str
     email: str
@@ -75,7 +76,7 @@ class AccountCreate(BaseModel):
     last_name: str = Field(min_length=1, max_length=50)
     email: EmailStr
     password: str = Field(min_length=8, max_length=128)
-    role_id: int
+    role_id: UUID
 
 
 class AccountUpdate(BaseModel):
@@ -86,11 +87,11 @@ class AccountUpdate(BaseModel):
     first_name: str | None = Field(default=None, min_length=1, max_length=50)
     last_name: str | None = Field(default=None, min_length=1, max_length=50)
     email: EmailStr | None = None
-    role_id: int | None = None
+    role_id: UUID | None = None
 
 
 class PageResponse(BaseModel):
-    id: int
+    id: UUID
     key: str
     name: str
     locked: bool  # can't be deleted
@@ -104,9 +105,9 @@ class UserRoleResponse(BaseModel):
 
     model_config = ConfigDict(from_attributes=True)
 
-    id: int
-    user_id: int
-    role_id: int
+    id: UUID
+    user_id: UUID
+    role_id: UUID
     date_created: datetime
     date_updated: datetime
     is_active: bool
@@ -117,9 +118,9 @@ class RolePagePermissionResponse(BaseModel):
 
     model_config = ConfigDict(from_attributes=True)
 
-    id: int
-    role_id: int
-    page_id: int
+    id: UUID
+    role_id: UUID
+    page_id: UUID
     can_view: bool
     can_create: bool
     can_edit: bool
@@ -132,9 +133,9 @@ class RolePagePermissionResponse(BaseModel):
 class PageVisitResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
-    id: int
-    user_id: int
-    page_id: int
+    id: UUID
+    user_id: UUID
+    page_id: UUID
     allowed: bool
     date_created: datetime  # when the page was opened
     date_updated: datetime

@@ -15,6 +15,7 @@ import subprocess
 import sys
 import tempfile
 import time
+import uuid
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -149,7 +150,7 @@ def run_checks():
     check("card lists its bank name", body["items"][0]["bank_name"] == "BPI", body)
     status, _, body = call("PATCH", f"/cards/{linked['id']}", {"bank_id": None})
     check("unlink bank", status == 200 and body["bank_id"] is None, body)
-    status, _, body = call("PATCH", f"/cards/{linked['id']}", {"bank_id": 999999})
+    status, _, body = call("PATCH", f"/cards/{linked['id']}", {"bank_id": str(uuid.uuid4())})
     check("unknown bank refused", status == 404, body)
     call("PATCH", f"/cards/{linked['id']}", {"bank_id": bank["id"]})
     status, _, body = call("DELETE", f"/banks/{bank['id']}")
@@ -162,6 +163,42 @@ def run_checks():
     check("its card stays, without a bank", status == 200 and body["bank_id"] is None, body)
     post("transaction", "/transactions",
          {"description": "Rice", "amount": "120.50", "type": "expense", "category": "Food"})
+    check("ids are GUIDs", str(uuid.UUID(budget["id"])) == budget["id"], budget["id"])
+
+    # A card expense takes the money from the card, its bank and its budget.
+    wallet = post("bank with a balance", "/banks", {"name": "GCash", "balance": "500.00"})
+    call("PATCH", f"/cards/{linked['id']}", {"bank_id": wallet["id"]})
+    jeep = {"description": "Jeep", "amount": "50.75", "type": "expense", "category": "Food",
+            "card_id": linked["id"]}
+    paid = post("spend from a card", "/transactions", jeep)
+    check("a card expense records its bank and budget",
+          (paid["bank_id"], paid["budget_id"]) == (wallet["id"], budget["id"]), paid)
+
+    def available():
+        sources = call("GET", "/transactions/sources")[2]
+        return {x["id"]: float(x["available"]) for x in sources["cards"] + sources["banks"]}
+
+    left = available()
+    check("spending reduces the card and the bank", (left[linked["id"]], left[wallet["id"]]) == (200, 449.25), left)
+    status, _, body = call("POST", "/transactions", {**jeep, "amount": "200.01"})
+    check("can't spend more than the card has", status == 422 and "amount" in body.get("errors", {}), body)
+    status, _, body = call("GET", "/budgets/paged?search=Food&sort_by=left")
+    check("spending reduces the budget", float(body["items"][0]["left"]) == 4949.25, body)
+    check("delete the card expense", call("DELETE", f"/transactions/{paid['id']}")[0] == 204)
+    left = available()
+    check("deleting it gives the money back", (left[linked["id"]], left[wallet["id"]]) == (250.75, 500), left)
+
+    debtor = post("debtor", "/debtors",
+                  {"first_name": " Ana ", "last_name": "Cruz", "contact_no": "0917 123 4567"})
+    check("debtor names are trimmed", debtor["first_name"] == "Ana", debtor)
+    status, _, body = call("PATCH", f"/debtors/{debtor['id']}", {"contact_no": None})
+    check("clear a debtor's number", status == 200 and body["contact_no"] is None, body)
+    status, _, body = call("POST", "/debtors", {"first_name": "Ana", "last_name": "Cruz", "contact_no": "call me"})
+    check("a bad contact number is refused", status == 422, body)
+    status, _, body = call("GET", "/debtors/paged?search=cru&sort_by=last_name")
+    check("search debtors", status == 200 and body["total"] == 1, body)
+    check("delete debtor", call("DELETE", f"/debtors/{debtor['id']}")[0] == 204)
+
     post("recurring", "/recurring", {"description": "Rent", "amount": "10.00", "type": "expense",
                                      "category": "Home", "frequency": "monthly", "start_date": "2026-10-01"})
     post("process recurring", "/recurring/process", expected=200)
@@ -374,7 +411,7 @@ def check_user_management():
     check("User role opens the ordinary pages",
           mine["role"] == "User" and set(mine["permissions"]) ==
           {"dashboard", "analytics", "transactions", "recurring", "categories", "budgets", "cards",
-           "banks", "goals", "profile"}, mine)
+           "banks", "debtors", "goals", "profile"}, mine)
     codes = [as_user(newcomer, "GET", p)[0] for p in
              ("/accounts/paged", "/roles/paged", "/roles/options", "/pages/paged",
               "/audit-logs/paged", "/expenses/paged", "/expenses/summary", "/expenses/csv",
@@ -648,8 +685,8 @@ def check_user_management():
                "audit-logs": "date user action request result",
                "expenses": "date description category amount user",
                "transactions": "date description category type amount",
-               "cards": "name budget bank share amount balance", "budgets": "name amount date",
-               "banks": "name date", "recurring": "description frequency next_run_date amount", "categories": "name date",
+               "cards": "name budget bank share amount balance", "budgets": "name amount spent left date",
+               "banks": "name date balance", "debtors": "first_name last_name contact_no date updated", "recurring": "description frequency next_run_date amount", "categories": "name date",
                "goals": "name target_amount target_date"}
     broken = []
     for path, names in columns.items():

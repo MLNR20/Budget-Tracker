@@ -1,3 +1,4 @@
+from uuid import UUID
 from datetime import datetime
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
@@ -25,11 +26,11 @@ class CategoryOption(BaseModel):
 
     model_config = ConfigDict(from_attributes=True)
 
-    id: int
+    id: UUID
     name: str
 
 
 class CategoryResponse(CategoryOption):
-    user_id: int
+    user_id: UUID
     date_created: datetime
     date_updated: datetime

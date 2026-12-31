@@ -1,3 +1,4 @@
+from uuid import UUID
 from fastapi import APIRouter, Query, status
 
 from dependencies import BankSvc, CurrentUser, Paging, allow
@@ -31,17 +32,17 @@ def page_banks(current_user: CurrentUser, service: BankSvc, paging: Paging):
 
 
 @router.get("/{bank_id}", response_model=BankResponse, dependencies=[allow("banks:view")])
-def read_bank(bank_id: int, current_user: CurrentUser, service: BankSvc):
+def read_bank(bank_id: UUID, current_user: CurrentUser, service: BankSvc):
     return service.get(bank_id, current_user.id)
 
 
 @router.patch("/{bank_id}", response_model=BankResponse, dependencies=[allow("banks:edit")])
-def update_bank(bank_id: int, data: BankUpdate, current_user: CurrentUser, service: BankSvc):
+def update_bank(bank_id: UUID, data: BankUpdate, current_user: CurrentUser, service: BankSvc):
     return service.update(bank_id, current_user.id, data)
 
 
 @router.delete(
     "/{bank_id}", status_code=status.HTTP_204_NO_CONTENT, dependencies=[allow("banks:delete")]
 )
-def delete_bank(bank_id: int, current_user: CurrentUser, service: BankSvc):
+def delete_bank(bank_id: UUID, current_user: CurrentUser, service: BankSvc):
     service.delete(bank_id, current_user.id)

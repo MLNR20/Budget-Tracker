@@ -123,7 +123,7 @@ const accountsPage = createCrudPage($("view-accounts"), {
             ]),
       ],
       toPayload: ({ role_id, ...values }) =>
-        isSelf(user) ? values : { ...values, role_id: Number(role_id) },
+        isSelf(user) ? values : { ...values, role_id },
     };
   },
   onSaved: (saved) => {

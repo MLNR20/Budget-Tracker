@@ -1,5 +1,6 @@
 """At most one ACTIVE record of a type per name. Soft-deleted records don't count."""
 
+import uuid
 from typing import Callable, Generic, TypeVar
 
 from sqlalchemy import Index, func, select
@@ -40,7 +41,7 @@ class ActiveRecordValidator(Generic[T]):
         self.field = field
         self.column = getattr(model, field)
 
-    def ensure_available(self, value: str, exclude_id: int | None = None) -> None:
+    def ensure_available(self, value: str, exclude_id: uuid.UUID | None = None) -> None:
         """Raise if an active record other than `exclude_id` already has `value`."""
         stmt = select(self.column).where(
             func.lower(self.column) == func.lower(value), self.model.is_active
@@ -51,7 +52,7 @@ class ActiveRecordValidator(Generic[T]):
         if existing is not None:
             raise self._duplicate(existing)
 
-    def save(self, value: str, write: Callable[[], R], exclude_id: int | None = None) -> R:
+    def save(self, value: str, write: Callable[[], R], exclude_id: uuid.UUID | None = None) -> R:
         """Run `write` only if `value` is available."""
         self.ensure_available(value, exclude_id)
         try:

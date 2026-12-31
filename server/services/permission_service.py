@@ -1,3 +1,4 @@
+from uuid import UUID
 from entities.page import Page
 from entities.role import ADMIN_ROLE, USER_ROLE, Role
 from entities.role_page_permission import RolePagePermission
@@ -61,7 +62,7 @@ class PermissionService:
 
     # ---- what one user may do ----
 
-    def access_for(self, user_id: int) -> Access:
+    def access_for(self, user_id: UUID) -> Access:
         role = self.roles.role_of(user_id)
         return Access(
             is_admin=role == ADMIN_ROLE, role=role, permissions=self._permissions_of(role)
@@ -91,7 +92,7 @@ class PermissionService:
                 result[spec.key] = granted
         return result
 
-    def allows(self, user_id: int, grants: tuple[str, ...]) -> bool:
+    def allows(self, user_id: UUID, grants: tuple[str, ...]) -> bool:
         """Whether the user holds any of `grants`, each written "page:action"."""
         permissions = self.access_for(user_id).permissions
         return any(
@@ -101,7 +102,7 @@ class PermissionService:
 
     # ---- what an administrator changes ----
 
-    def _editable_role(self, role_id: int) -> Role:
+    def _editable_role(self, role_id: UUID) -> Role:
         role = self.role_repository.get(role_id)
         if role is None or not role.is_active:
             raise NotFoundError("Role not found")
@@ -109,7 +110,7 @@ class PermissionService:
             raise BusinessRuleError("The Admin role always has every permission.")
         return role
 
-    def role_permissions(self, role_id: int) -> list[RolePermission]:
+    def role_permissions(self, role_id: UUID) -> list[RolePermission]:
         role = self._editable_role(role_id)
         rows = {r.page_id: r for r in self.permissions.list(limit=1000, role_id=role.id)}
         result = []
@@ -129,7 +130,7 @@ class PermissionService:
             )
         return result
 
-    def set_role_permissions(self, role_id: int, grants: dict[str, list[str]]) -> None:
+    def set_role_permissions(self, role_id: UUID, grants: dict[str, list[str]]) -> None:
         """Replace what a role may do on the pages named in `grants`."""
         role = self._editable_role(role_id)
         changes = []  # all checked before any is saved
@@ -177,7 +178,7 @@ class PermissionService:
 
         return PaginationService(self.pages).page(params, with_stats)
 
-    def soft_delete_page(self, page_id: int) -> None:
+    def soft_delete_page(self, page_id: UUID) -> None:
         page = self.pages.get(page_id)
         if page is None or not page.is_active:
             raise NotFoundError("Page not found")
@@ -186,7 +187,7 @@ class PermissionService:
             raise BusinessRuleError(f"The {page.name} page can't be deleted.")
         self.pages.update(page, {"is_active": False})
 
-    def restore_page(self, page_id: int) -> None:
+    def restore_page(self, page_id: UUID) -> None:
         page = self.pages.get(page_id)
         if page is None or page.is_active:
             raise NotFoundError("Deleted page not found")

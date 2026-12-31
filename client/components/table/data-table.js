@@ -169,7 +169,7 @@ export function createDataTable(host, config) {
   host.addEventListener("click", (e) => {
     const button = e.target.closest("[data-action]");
     if (!button || !host.contains(button)) return;
-    const row = rows.find((r) => r.id === Number(button.dataset.id));
+    const row = rows.find((r) => r.id === button.dataset.id);
     if (row) actions.find((a) => a.name === button.dataset.action)?.onClick(row, button);
   });
 

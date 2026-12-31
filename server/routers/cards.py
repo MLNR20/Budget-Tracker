@@ -1,3 +1,4 @@
+from uuid import UUID
 from fastapi import APIRouter, Query, status
 
 from dependencies import CardSvc, CurrentUser, Paging, allow
@@ -19,7 +20,7 @@ def create_card(data: CardCreate, current_user: CurrentUser, service: CardSvc):
 def list_cards(
     current_user: CurrentUser,
     service: CardSvc,
-    budget_id: int | None = None,
+    budget_id: UUID | None = None,
     skip: int = Query(0, ge=0),
     limit: int = Query(100, ge=1, le=500),
 ):
@@ -31,19 +32,19 @@ def list_cards(
     dependencies=[allow("cards:view", "dashboard:view", "analytics:view")],
 )
 def page_cards(
-    current_user: CurrentUser, service: CardSvc, paging: Paging, budget_id: int | None = None
+    current_user: CurrentUser, service: CardSvc, paging: Paging, budget_id: UUID | None = None
 ):
     """`sort_by`: name, amount or date."""
     return service.page(current_user.id, paging, budget_id=budget_id)
 
 
 @router.get("/{card_id}", response_model=CardResponse, dependencies=[allow("cards:view")])
-def read_card(card_id: int, current_user: CurrentUser, service: CardSvc):
+def read_card(card_id: UUID, current_user: CurrentUser, service: CardSvc):
     return service.get(card_id, current_user.id)
 
 
 @router.patch("/{card_id}", response_model=CardResponse, dependencies=[allow("cards:edit")])
-def update_card(card_id: int, data: CardUpdate, current_user: CurrentUser, service: CardSvc):
+def update_card(card_id: UUID, data: CardUpdate, current_user: CurrentUser, service: CardSvc):
     return service.update(card_id, current_user.id, data)
 
 
@@ -51,6 +52,6 @@ def update_card(card_id: int, data: CardUpdate, current_user: CurrentUser, servi
     "/{card_id}", status_code=status.HTTP_204_NO_CONTENT,
     dependencies=[allow("cards:delete", "budgets:edit")],
 )
-def delete_card(card_id: int, current_user: CurrentUser, service: CardSvc):
+def delete_card(card_id: UUID, current_user: CurrentUser, service: CardSvc):
     """Deleting a card frees its amount back to the budget."""
     service.delete(card_id, current_user.id)

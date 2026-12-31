@@ -1,3 +1,4 @@
+from uuid import UUID
 from typing import Iterable, Sequence
 
 from sqlalchemy import select
@@ -16,5 +17,5 @@ class RoleRepository(BaseRepository[Role]):
     }
     searchable = (Role.name, Role.description)
 
-    def get_many(self, ids: Iterable[int]) -> Sequence[Role]:
+    def get_many(self, ids: Iterable[UUID]) -> Sequence[Role]:
         return self.session.scalars(select(Role).where(Role.id.in_(list(ids)))).all()

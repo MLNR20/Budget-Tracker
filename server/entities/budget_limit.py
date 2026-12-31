@@ -1,3 +1,4 @@
+import uuid
 from decimal import Decimal
 
 from sqlalchemy import ForeignKey, Numeric, UniqueConstraint
@@ -14,10 +15,10 @@ class BudgetLimit(BaseEntity):
         UniqueConstraint("budget_id", "category_id", name="uq_budget_limits_budget_category"),
     )
 
-    budget_id: Mapped[int] = mapped_column(
+    budget_id: Mapped[uuid.UUID] = mapped_column(
         ForeignKey("budgets.id", ondelete="CASCADE"), index=True, nullable=False
     )
-    category_id: Mapped[int] = mapped_column(
+    category_id: Mapped[uuid.UUID] = mapped_column(
         ForeignKey("categories.id", ondelete="CASCADE"), index=True, nullable=False
     )
     amount: Mapped[Decimal] = mapped_column(Numeric(12, 2), nullable=False)

@@ -1,3 +1,4 @@
+from uuid import UUID
 from fastapi import APIRouter, Depends, status
 
 from database import SessionLocal
@@ -32,11 +33,11 @@ def page_pages(permissions: PermissionSvc, paging: Paging):
 
 
 @router.delete("/{page_id}", status_code=status.HTTP_204_NO_CONTENT, dependencies=_admin)
-def delete_page(page_id: int, permissions: PermissionSvc):
+def delete_page(page_id: UUID, permissions: PermissionSvc):
     """Soft delete: nobody can open the page until it is restored. No data is removed."""
     permissions.soft_delete_page(page_id)
 
 
 @router.post("/{page_id}/restore", status_code=status.HTTP_204_NO_CONTENT, dependencies=_admin)
-def restore_page(page_id: int, permissions: PermissionSvc):
+def restore_page(page_id: UUID, permissions: PermissionSvc):
     permissions.restore_page(page_id)

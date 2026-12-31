@@ -1,5 +1,7 @@
 from schemas.audit_log import AuditLogResponse
 from schemas.bank import BankCreate, BankResponse, BankUpdate
+from schemas.debtor import DebtorCreate, DebtorResponse, DebtorUpdate
+from schemas.money_source import BankSource, CardSource, MoneySources
 from schemas.budget import BudgetCreate, BudgetOption, BudgetResponse, BudgetUpdate
 from schemas.card import BudgetWithCards, CardCreate, CardResponse, CardUpdate, CardWithBudget
 from schemas.pagination import Page, PageParams, SortDirection
@@ -32,6 +34,12 @@ from schemas.user import (
 __all__ = [
     "AuditLogResponse",
     "BankCreate",
+    "BankSource",
+    "CardSource",
+    "DebtorCreate",
+    "DebtorResponse",
+    "DebtorUpdate",
+    "MoneySources",
     "BankResponse",
     "BankUpdate",
     "BudgetCreate",

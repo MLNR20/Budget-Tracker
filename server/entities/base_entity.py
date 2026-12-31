@@ -1,9 +1,12 @@
+from uuid import UUID
+import uuid
 from datetime import datetime, timezone
 
-from sqlalchemy import Boolean, DateTime, Integer
+from sqlalchemy import Boolean, DateTime
 from sqlalchemy.orm import Mapped, mapped_column
 
 from database import Base
+from entities.ids import new_id
 
 
 def utc_now() -> datetime:
@@ -15,7 +18,7 @@ class BaseEntity(Base):
 
     __abstract__ = True
 
-    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=new_id)
     date_created: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=utc_now, nullable=False
     )

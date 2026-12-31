@@ -1,6 +1,6 @@
 import { Services } from "../api/services.js";
 import { createCrudPage } from "../components/crud-page.js";
-import { $, saveFile } from "../core/dom.js";
+import { $, money, saveFile } from "../core/dom.js";
 import { onShow, onSignOut } from "../core/views.js";
 import { refreshDashboardNumbers, usedCategories } from "./dashboard.js";
 import {
@@ -84,11 +84,15 @@ function openExpenseExport(page) {
 const dayOf = (iso) => toIsoDay(utcDate(iso));
 
 async function transactionForm(row) {
-  const [category, budgets] = await Promise.all([
+  const [category, budgets, sources] = await Promise.all([
     categoryField(row?.category, "Food"),
     Services.budgets.options(),
+    Services.transactions.sources(),
   ]);
   const day = row ? dayOf(row.transaction_date) : todayIso();
+  // One choice for "which card or bank", as "card:<id>" or "bank:<id>".
+  const paidWith = row?.card_id ? `card:${row.card_id}` : row?.bank_id ? `bank:${row.bank_id}` : "";
+  const cardOf = (source) => sources.cards.find((c) => source === `card:${c.id}`);
   return {
     title: row ? "Edit Transaction" : "Add Transaction",
     submitLabel: row ? "Save changes" : "Add",
@@ -108,18 +112,46 @@ async function transactionForm(row) {
         value: day,
       },
       {
+        name: "source",
+        label: "Card or bank",
+        type: "select",
+        options: [
+          { value: "", label: "Not linked" },
+          ...sources.cards.map((c) => ({
+            value: `card:${c.id}`,
+            label: `Card: ${c.name}${c.bank_name ? ` (${c.bank_name})` : ""} · ${money(c.available)}`,
+          })),
+          ...sources.banks.map((b) => ({ value: `bank:${b.id}`, label: `Bank: ${b.name} · ${money(b.available)}` })),
+        ],
+        value: paidWith,
+      },
+      {
         name: "budget_id",
         label: "Take from budget",
         type: "select",
-        options: [{ value: "", label: "No budget" }, ...budgets.map((b) => ({ value: String(b.id), label: b.name }))],
-        value: String(row?.budget_id ?? ""),
+        options: [{ value: "", label: "No budget" }, ...budgets.map((b) => ({ value: b.id, label: b.name }))],
+        value: row?.budget_id ?? "",
       },
     ],
-    // Only spending comes out of a budget.
-    onChange: (values, form) => form.setHidden("budget_id", values.type === "income"),
-    toPayload: ({ transaction_date, budget_id, ...values }) => ({
+    // Only spending comes out of a budget, and a card is already part of one.
+    onChange: (values, form) => {
+      const income = values.type === "income";
+      const card = income ? null : cardOf(values.source);
+      form.setHidden("budget_id", income);
+      if (card) form.set({ budget_id: card.budget_id });
+      if (!income) form.setDisabled("budget_id", Boolean(card));
+      form.setHint("budget_id", card ? "A card spends from its own budget." : "");
+    },
+    toPayload: ({ transaction_date, budget_id, source, ...values }) => ({
       ...values,
-      budget_id: values.type === "expense" && budget_id ? Number(budget_id) : null,
+      budget_id: values.type === "expense" && budget_id ? budget_id : null,
+      // Left out when unchanged, so an old entry keeps what it recorded.
+      ...(row && source === paidWith
+        ? {}
+        : {
+            card_id: source.startsWith("card:") ? source.slice(5) : null,
+            bank_id: source.startsWith("bank:") ? source.slice(5) : null,
+          }),
       // An untouched date is left to the server: "now" for a new row, unchanged for an old one.
       transaction_date: transaction_date === day ? undefined : transaction_date,
     }),

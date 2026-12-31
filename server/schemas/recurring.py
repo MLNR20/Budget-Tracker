@@ -1,3 +1,4 @@
+from uuid import UUID
 from datetime import date, datetime
 from decimal import Decimal
 
@@ -39,8 +40,8 @@ class RecurringUpdate(BaseModel):
 class RecurringResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
-    id: int
-    user_id: int
+    id: UUID
+    user_id: UUID
     description: str
     amount: Decimal
     type: TransactionType

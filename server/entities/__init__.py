@@ -6,6 +6,7 @@ from entities.budget import Budget
 from entities.budget_limit import BudgetLimit
 from entities.card import Card
 from entities.category import Category
+from entities.debtor import Debtor
 from entities.goal import Goal
 from entities.goal_budget import GoalBudget
 from entities.goal_expense import GoalExpense
@@ -20,6 +21,8 @@ from entities.transaction import Transaction, TransactionType
 from entities.user import User
 from entities.user_role import UserRole
 
+import entities.money  # noqa: E402,F401  adds the running totals to Card, Bank and Budget
+
 __all__ = [
     "AuditLog",
     "Balance",
@@ -29,6 +32,7 @@ __all__ = [
     "BudgetLimit",
     "Card",
     "Category",
+    "Debtor",
     "Frequency",
     "Goal",
     "GoalBudget",

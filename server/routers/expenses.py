@@ -1,3 +1,4 @@
+from uuid import UUID
 from fastapi import APIRouter, Depends, Query, Response
 
 from dependencies import AdminExpenseSvc, AdminUser, Paging, require_admin
@@ -15,7 +16,7 @@ router = APIRouter(prefix="/expenses", tags=["expenses"], dependencies=[Depends(
 def page_expenses(
     service: AdminExpenseSvc,
     paging: Paging,
-    user_id: int | None = None,
+    user_id: UUID | None = None,
     category: str | None = Query(None, max_length=50),
 ):
     """Every user's expenses, newest first. `search` looks in description and category;

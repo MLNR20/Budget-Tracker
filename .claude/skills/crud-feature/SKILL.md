@@ -30,6 +30,9 @@ Work these out from the request. Ask only if the answer changes the data model.
 
 Keep the layers: routers never query the database, and services never import FastAPI.
 
+**Ids are GUIDs.** `BaseEntity` supplies the `id`. Type every id as `uuid.UUID` (entities) or `UUID`
+(schemas, services, routers), and in the client keep it as text: never `Number()` it.
+
 ### Validation happens on the server
 
 The browser form's checks are for convenience. The server must enforce every rule by itself.

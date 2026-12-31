@@ -1,3 +1,4 @@
+import uuid
 from sqlalchemy import Boolean, ForeignKey
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -9,10 +10,10 @@ class PageVisit(BaseEntity):
 
     __tablename__ = "page_visits"
 
-    user_id: Mapped[int] = mapped_column(
+    user_id: Mapped[uuid.UUID] = mapped_column(
         ForeignKey("users.id", ondelete="CASCADE"), index=True, nullable=False
     )
-    page_id: Mapped[int] = mapped_column(
+    page_id: Mapped[uuid.UUID] = mapped_column(
         ForeignKey("pages.id", ondelete="CASCADE"), index=True, nullable=False
     )
     # False when the user asked for a page they may not open.

@@ -1,3 +1,4 @@
+from uuid import UUID
 from entities.user import User
 from datetime import datetime
 from decimal import Decimal
@@ -24,11 +25,11 @@ class TransactionRepository(BaseRepository[Transaction]):
     searchable = (Transaction.description, Transaction.category)
     default_order = (Transaction.transaction_date.desc(), Transaction.id.desc())  # newest first
 
-    def get_for_user(self, transaction_id: int, user_id: int) -> Transaction | None:
+    def get_for_user(self, transaction_id: UUID, user_id: UUID) -> Transaction | None:
         return self.first(id=transaction_id, user_id=user_id)
 
     def list_for_user(
-        self, user_id: int, skip: int = 0, limit: int = 100
+        self, user_id: UUID, skip: int = 0, limit: int = 100
     ) -> Sequence[Transaction]:
         """Newest first."""
         return self.list(
@@ -40,7 +41,7 @@ class TransactionRepository(BaseRepository[Transaction]):
 
     def list_for_analytics(
         self,
-        user_id: int,
+        user_id: UUID,
         type: TransactionType | None = None,
         category: str | None = None,
     ) -> Sequence[Transaction]:
@@ -57,7 +58,7 @@ class TransactionRepository(BaseRepository[Transaction]):
         stmt = stmt.order_by(Transaction.transaction_date.asc(), Transaction.id.asc())
         return self.session.scalars(stmt).all()
 
-    def categories_for_user(self, user_id: int) -> list[str]:
+    def categories_for_user(self, user_id: UUID) -> list[str]:
         stmt = (
             select(Transaction.category)
             .where(Transaction.user_id == user_id)
@@ -66,7 +67,7 @@ class TransactionRepository(BaseRepository[Transaction]):
         )
         return list(self.session.scalars(stmt).all())
 
-    def totals_for_user(self, user_id: int) -> Sequence[tuple[TransactionType, Decimal, int]]:
+    def totals_for_user(self, user_id: UUID) -> Sequence[tuple[TransactionType, Decimal, int]]:
         """(type, sum of amounts, number of rows) per transaction type."""
         stmt = (
             select(Transaction.type, func.sum(Transaction.amount), func.count())
@@ -75,7 +76,7 @@ class TransactionRepository(BaseRepository[Transaction]):
         )
         return self.session.execute(stmt).tuples().all()
 
-    def delete_all_for_user(self, user_id: int) -> None:
+    def delete_all_for_user(self, user_id: UUID) -> None:
         self.session.execute(delete(Transaction).where(Transaction.user_id == user_id))
         self.session.commit()
 
@@ -100,6 +101,6 @@ class TransactionRepository(BaseRepository[Transaction]):
         )
         return list(self.session.scalars(stmt).all())
 
-    def spender_ids(self) -> set[int]:
+    def spender_ids(self) -> set[UUID]:
         stmt = select(Transaction.user_id).where(Transaction.type == TransactionType.expense)
         return set(self.session.scalars(stmt.distinct()).all())

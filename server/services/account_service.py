@@ -1,3 +1,4 @@
+from uuid import UUID
 from typing import Sequence
 
 from entities.user import User
@@ -47,7 +48,7 @@ class AccountService:
     def page(self, params: PageParams) -> Page[AccountResponse]:
         return PaginationService(self.users).page(params, self._responses)
 
-    def _active(self, account_id: int) -> User:
+    def _active(self, account_id: UUID) -> User:
         account = self.users.get(account_id)
         if account is None or not account.is_active:
             raise NotFoundError("Account not found")
@@ -74,7 +75,7 @@ class AccountService:
         self.roles.grant(user.id, role.name)
         return self._response(user)
 
-    def update(self, account_id: int, data: AccountUpdate, actor: User) -> AccountResponse:
+    def update(self, account_id: UUID, data: AccountUpdate, actor: User) -> AccountResponse:
         """Change an account's details and assign its role."""
         account = self._active(account_id)
         values = data.model_dump(exclude_none=True)
@@ -96,7 +97,7 @@ class AccountService:
             self.roles.grant(account.id, role.name)
         return self._response(account)
 
-    def soft_delete(self, account_id: int, actor: User) -> None:
+    def soft_delete(self, account_id: UUID, actor: User) -> None:
         """The account and its data are kept, but it can no longer sign in."""
         account = self._active(account_id)
         if account.id == actor.id:
@@ -105,7 +106,7 @@ class AccountService:
         self.tokens.revoke_all_for_user(account.id)
         self.reset_tokens.mark_all_used_for_user(account.id)  # must not work after a restore
 
-    def restore(self, account_id: int) -> None:
+    def restore(self, account_id: UUID) -> None:
         account = self.users.get(account_id)
         if account is None or account.is_active:
             raise NotFoundError("Deleted account not found")

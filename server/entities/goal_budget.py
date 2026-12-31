@@ -1,3 +1,4 @@
+import uuid
 from sqlalchemy import ForeignKey
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -11,12 +12,12 @@ class GoalBudget(BaseEntity):
 
     __tablename__ = "goal_budgets"
 
-    user_id: Mapped[int] = mapped_column(
+    user_id: Mapped[uuid.UUID] = mapped_column(
         ForeignKey("users.id", ondelete="CASCADE"), index=True, nullable=False
     )
-    goal_id: Mapped[int] = mapped_column(
+    goal_id: Mapped[uuid.UUID] = mapped_column(
         ForeignKey("goals.id", ondelete="CASCADE"), index=True, nullable=False
     )
-    budget_id: Mapped[int] = mapped_column(
+    budget_id: Mapped[uuid.UUID] = mapped_column(
         ForeignKey("budgets.id", ondelete="CASCADE"), unique=True, index=True, nullable=False
     )

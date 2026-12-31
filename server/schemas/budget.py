@@ -1,3 +1,4 @@
+from uuid import UUID
 from datetime import datetime
 from decimal import Decimal
 
@@ -17,10 +18,12 @@ class BudgetUpdate(BaseModel):
 class BudgetResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
-    id: int
-    user_id: int
+    id: UUID
+    user_id: UUID
     name: str
     current_amount: Decimal
+    spent: Decimal  # expenses taken from it
+    left: Decimal  # current_amount minus spent; below zero when overspent
     date_created: datetime
     date_updated: datetime
     is_active: bool
@@ -29,8 +32,8 @@ class BudgetResponse(BaseModel):
 class BudgetOption(BaseModel):
     """Every budget in brief, for dropdowns and "left to split" hints."""
 
-    id: int
+    id: UUID
     name: str
     current_amount: Decimal
     allocated: Decimal  # sum of its cards
-    goal_id: int | None  # the goal it funds, if any
+    goal_id: UUID | None  # the goal it funds, if any

@@ -1,3 +1,4 @@
+from uuid import UUID
 from fastapi import APIRouter, Depends, Response, status
 
 from dependencies import AccountSvc, AdminUser, Paging, require_admin
@@ -34,7 +35,7 @@ def export_accounts(
 
 
 @router.delete("/{account_id}", status_code=status.HTTP_204_NO_CONTENT)
-def delete_account(account_id: int, admin: AdminUser, service: AccountSvc):
+def delete_account(account_id: UUID, admin: AdminUser, service: AccountSvc):
     """Soft delete: the account is kept but can no longer sign in."""
     service.soft_delete(account_id, admin)
 
@@ -45,11 +46,11 @@ def create_account(data: AccountCreate, service: AccountSvc):
 
 
 @router.patch("/{account_id}", response_model=AccountResponse)
-def update_account(account_id: int, data: AccountUpdate, admin: AdminUser, service: AccountSvc):
+def update_account(account_id: UUID, data: AccountUpdate, admin: AdminUser, service: AccountSvc):
     """Change an account's details, or assign it a role."""
     return service.update(account_id, data, admin)
 
 
 @router.post("/{account_id}/restore", status_code=status.HTTP_204_NO_CONTENT)
-def restore_account(account_id: int, service: AccountSvc):
+def restore_account(account_id: UUID, service: AccountSvc):
     service.restore(account_id)

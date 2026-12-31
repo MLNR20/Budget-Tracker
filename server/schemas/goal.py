@@ -1,3 +1,4 @@
+from uuid import UUID
 from datetime import date, datetime
 from decimal import Decimal
 
@@ -52,8 +53,8 @@ class GoalSummary(BaseModel):
 class GoalResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
-    id: int
-    user_id: int
+    id: UUID
+    user_id: UUID
     name: str
     target_amount: Decimal
     start_date: date
@@ -62,7 +63,7 @@ class GoalResponse(BaseModel):
     is_achieved: bool
     date_created: datetime
     date_updated: datetime
-    budget_ids: list[int]  # ids of the budgets assigned to this goal
+    budget_ids: list[UUID]  # ids of the budgets assigned to this goal
     summary: GoalSummary
 
 
@@ -86,8 +87,8 @@ class GoalExpenseUpdate(BaseModel):
 class GoalExpenseResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
-    id: int
-    goal_id: int
+    id: UUID
+    goal_id: UUID
     description: str
     amount: Decimal
     planned_date: date | None
@@ -100,7 +101,7 @@ class GoalExpenseResponse(BaseModel):
 # ---- assigning budgets ----
 
 class AssignBudget(BaseModel):
-    budget_id: int
+    budget_id: UUID
 
 
 class GoalBudgetResponse(BaseModel):
@@ -108,10 +109,10 @@ class GoalBudgetResponse(BaseModel):
 
     model_config = ConfigDict(from_attributes=True)
 
-    id: int
-    user_id: int
-    goal_id: int
-    budget_id: int
+    id: UUID
+    user_id: UUID
+    goal_id: UUID
+    budget_id: UUID
     date_created: datetime
     date_updated: datetime
     is_active: bool

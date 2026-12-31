@@ -17,6 +17,7 @@ from repositories.budget_limit_repository import BudgetLimitRepository
 from repositories.budget_repository import BudgetRepository
 from repositories.card_repository import CardRepository
 from repositories.category_repository import CategoryRepository
+from repositories.debtor_repository import DebtorRepository
 from repositories.password_reset_token_repository import PasswordResetTokenRepository
 from repositories import GoalBudgetRepository, GoalExpenseRepository, GoalRepository
 from repositories.recurring_transaction_repository import RecurringTransactionRepository
@@ -34,6 +35,8 @@ from schemas.pagination import DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE, PageParams, Sor
 from security import decode_access_token
 from services.budget_limit_service import BudgetLimitService
 from services.category_service import CategoryService
+from services.debtor_service import DebtorService
+from services.funds_service import FundsService
 from services import (
     AccountService,
     AdminExpenseService,
@@ -184,9 +187,10 @@ BudgetLimitSvc = Annotated[BudgetLimitService, Depends(get_budget_limit_service)
 
 
 def get_transaction_service(
-    transactions: TransactionRepo, categories: CategorySvc, limits: BudgetLimitSvc
+    db: DbSession, transactions: TransactionRepo, categories: CategorySvc, limits: BudgetLimitSvc
 ) -> TransactionService:
-    return TransactionService(transactions, categories, limits)
+    funds = FundsService(CardRepository(db), BankRepository(db))
+    return TransactionService(transactions, categories, limits, funds)
 
 
 TransactionSvc = Annotated[TransactionService, Depends(get_transaction_service)]
@@ -246,6 +250,13 @@ def get_bank_service(db: DbSession) -> BankService:
 
 
 BankSvc = Annotated[BankService, Depends(get_bank_service)]
+
+
+def get_debtor_service(db: DbSession) -> DebtorService:
+    return DebtorService(DebtorRepository(db))
+
+
+DebtorSvc = Annotated[DebtorService, Depends(get_debtor_service)]
 
 
 def get_current_user(token: Annotated[str, Depends(oauth2_scheme)], users: UserRepo) -> User:

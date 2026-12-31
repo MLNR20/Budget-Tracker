@@ -1,6 +1,7 @@
 import logging
 from dataclasses import dataclass
 from typing import Callable
+from uuid import UUID
 
 from sqlalchemy.orm import Session
 
@@ -12,7 +13,7 @@ logger = logging.getLogger(__name__)
 
 @dataclass(frozen=True)
 class PageEvent:
-    user_id: int
+    user_id: UUID
     page_key: str
     allowed: bool
 

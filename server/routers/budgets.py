@@ -1,3 +1,4 @@
+from uuid import UUID
 from fastapi import APIRouter, Query, status
 
 from dependencies import BudgetLimitSvc, BudgetSvc, CurrentUser, Paging, allow
@@ -51,13 +52,13 @@ def budget_options(current_user: CurrentUser, service: BudgetSvc):
 
 
 @router.get("/{budget_id}", response_model=BudgetResponse, dependencies=[allow("budgets:view")])
-def read_budget(budget_id: int, current_user: CurrentUser, service: BudgetSvc):
+def read_budget(budget_id: UUID, current_user: CurrentUser, service: BudgetSvc):
     return service.get(budget_id, current_user.id)
 
 
 @router.patch("/{budget_id}", response_model=BudgetResponse, dependencies=[allow("budgets:edit")])
 def update_budget(
-    budget_id: int, data: BudgetUpdate, current_user: CurrentUser, service: BudgetSvc
+    budget_id: UUID, data: BudgetUpdate, current_user: CurrentUser, service: BudgetSvc
 ):
     return service.update(budget_id, current_user.id, data)
 
@@ -66,7 +67,7 @@ def update_budget(
     "/{budget_id}", status_code=status.HTTP_204_NO_CONTENT,
     dependencies=[allow("budgets:delete")],
 )
-def delete_budget(budget_id: int, current_user: CurrentUser, service: BudgetSvc):
+def delete_budget(budget_id: UUID, current_user: CurrentUser, service: BudgetSvc):
     """Hard delete. The budget's cards are deleted with it."""
     service.delete(budget_id, current_user.id)
 
@@ -78,7 +79,7 @@ def delete_budget(budget_id: int, current_user: CurrentUser, service: BudgetSvc)
     "/{budget_id}/limits", response_model=list[BudgetLimitResponse],
     dependencies=[allow("budgets:view")],
 )
-def list_limits(budget_id: int, current_user: CurrentUser, service: BudgetLimitSvc):
+def list_limits(budget_id: UUID, current_user: CurrentUser, service: BudgetLimitSvc):
     """Each limit with what this month has used of it."""
     return service.list(budget_id, current_user.id)
 
@@ -88,8 +89,8 @@ def list_limits(budget_id: int, current_user: CurrentUser, service: BudgetLimitS
     dependencies=[allow("budgets:edit")],
 )
 def set_limit(
-    budget_id: int,
-    category_id: int,
+    budget_id: UUID,
+    category_id: UUID,
     data: BudgetLimitSet,
     current_user: CurrentUser,
     service: BudgetLimitSvc,
@@ -102,6 +103,6 @@ def set_limit(
     dependencies=[allow("budgets:edit")],
 )
 def remove_limit(
-    budget_id: int, category_id: int, current_user: CurrentUser, service: BudgetLimitSvc
+    budget_id: UUID, category_id: UUID, current_user: CurrentUser, service: BudgetLimitSvc
 ):
     service.remove(budget_id, current_user.id, category_id)

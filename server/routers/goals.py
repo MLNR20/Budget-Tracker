@@ -1,3 +1,4 @@
+from uuid import UUID
 from fastapi import APIRouter, status
 
 from dependencies import CurrentUser, GoalSvc, Paging, allow
@@ -40,13 +41,13 @@ def page_goals(
 
 
 @router.get("/{goal_id}", response_model=GoalDetail, dependencies=[allow("goals:view")])
-def read_goal(goal_id: int, current_user: CurrentUser, service: GoalSvc):
+def read_goal(goal_id: UUID, current_user: CurrentUser, service: GoalSvc):
     """One goal with its assigned budgets, expense list and savings plan."""
     return service.get(goal_id, current_user.id)
 
 
 @router.patch("/{goal_id}", response_model=GoalDetail, dependencies=[allow("goals:edit")])
-def update_goal(goal_id: int, data: GoalUpdate, current_user: CurrentUser, service: GoalSvc):
+def update_goal(goal_id: UUID, data: GoalUpdate, current_user: CurrentUser, service: GoalSvc):
     return service.update(goal_id, current_user.id, data)
 
 
@@ -54,7 +55,7 @@ def update_goal(goal_id: int, data: GoalUpdate, current_user: CurrentUser, servi
     "/{goal_id}", status_code=status.HTTP_204_NO_CONTENT,
     dependencies=[allow("goals:delete")],
 )
-def delete_goal(goal_id: int, current_user: CurrentUser, service: GoalSvc):
+def delete_goal(goal_id: UUID, current_user: CurrentUser, service: GoalSvc):
     """Deletes the goal, its expense list and its assignments. The budgets themselves stay."""
     service.delete(goal_id, current_user.id)
 
@@ -62,7 +63,7 @@ def delete_goal(goal_id: int, current_user: CurrentUser, service: GoalSvc):
 # ---- budgets assigned to a goal ----
 
 @router.post("/{goal_id}/budgets", response_model=GoalDetail, dependencies=[allow("goals:edit")])
-def assign_budget(goal_id: int, data: AssignBudget, current_user: CurrentUser, service: GoalSvc):
+def assign_budget(goal_id: UUID, data: AssignBudget, current_user: CurrentUser, service: GoalSvc):
     """Assign one of your budgets to this goal. A budget can fund only one goal."""
     return service.assign_budget(goal_id, current_user.id, data.budget_id)
 
@@ -71,7 +72,7 @@ def assign_budget(goal_id: int, data: AssignBudget, current_user: CurrentUser, s
     "/{goal_id}/budgets/{budget_id}", response_model=GoalDetail,
     dependencies=[allow("goals:edit")],
 )
-def unassign_budget(goal_id: int, budget_id: int, current_user: CurrentUser, service: GoalSvc):
+def unassign_budget(goal_id: UUID, budget_id: UUID, current_user: CurrentUser, service: GoalSvc):
     return service.unassign_budget(goal_id, current_user.id, budget_id)
 
 
@@ -81,7 +82,7 @@ def unassign_budget(goal_id: int, budget_id: int, current_user: CurrentUser, ser
     "/{goal_id}/expenses", response_model=GoalDetail, status_code=status.HTTP_201_CREATED,
     dependencies=[allow("goals:edit")],
 )
-def add_expense(goal_id: int, data: GoalExpenseCreate, current_user: CurrentUser, service: GoalSvc):
+def add_expense(goal_id: UUID, data: GoalExpenseCreate, current_user: CurrentUser, service: GoalSvc):
     return service.add_expense(goal_id, current_user.id, data)
 
 
@@ -90,7 +91,7 @@ def add_expense(goal_id: int, data: GoalExpenseCreate, current_user: CurrentUser
     dependencies=[allow("goals:edit")],
 )
 def update_expense(
-    goal_id: int, expense_id: int, data: GoalExpenseUpdate, current_user: CurrentUser, service: GoalSvc
+    goal_id: UUID, expense_id: UUID, data: GoalExpenseUpdate, current_user: CurrentUser, service: GoalSvc
 ):
     return service.update_expense(goal_id, expense_id, current_user.id, data)
 
@@ -99,5 +100,5 @@ def update_expense(
     "/{goal_id}/expenses/{expense_id}", response_model=GoalDetail,
     dependencies=[allow("goals:edit")],
 )
-def delete_expense(goal_id: int, expense_id: int, current_user: CurrentUser, service: GoalSvc):
+def delete_expense(goal_id: UUID, expense_id: UUID, current_user: CurrentUser, service: GoalSvc):
     return service.delete_expense(goal_id, expense_id, current_user.id)
