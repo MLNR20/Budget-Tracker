@@ -1,3 +1,4 @@
+from datetime import date
 from enum import Enum
 from typing import Generic, TypeVar
 
@@ -21,7 +22,9 @@ class PageParams(BaseModel):
     page_size: int = DEFAULT_PAGE_SIZE
     search: str | None = None
     sort_by: str | None = None  # each list has its own whitelist; None = the list's default order
-    sort_dir: SortDirection = SortDirection.asc
+    sort_dir: SortDirection | None = None  # None = the list's default direction
+    date_from: date | None = None  # only rows dated on or after this day
+    tz_offset_minutes: int = 0  # the caller's timezone, minutes east of UTC, for `date_from`
 
 
 class Page(BaseModel, Generic[T]):

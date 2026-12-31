@@ -14,9 +14,11 @@ class RecurringTransactionRepository(BaseRepository[RecurringTransaction]):
         "description": RecurringTransaction.description,
         "amount": RecurringTransaction.amount,
         "next_run_date": RecurringTransaction.next_run_date,
+        "frequency": RecurringTransaction.frequency,
     }
     searchable = (RecurringTransaction.description, RecurringTransaction.category)
     default_order = (RecurringTransaction.next_run_date.asc(), RecurringTransaction.id.asc())
+    dated = "next_run_date"
 
     def get_for_user(self, rule_id: int, user_id: int) -> RecurringTransaction | None:
         return self.first(id=rule_id, user_id=user_id)

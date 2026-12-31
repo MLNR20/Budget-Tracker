@@ -1,3 +1,6 @@
+from entities.budget import Budget
+from entities.bank import Bank
+from entities.balance import Balance
 from decimal import Decimal
 from typing import Sequence
 
@@ -9,7 +12,22 @@ from repositories.base import BaseRepository
 
 class CardRepository(BaseRepository[Card]):
     model = Card
-    sortable = {"name": Card.name, "amount": Card.amount, "date": Card.date_created}
+    sortable = {
+        "name": Card.name,
+        "amount": Card.amount,
+        "date": Card.date_created,
+        "budget": select(Budget.name).where(Budget.id == Card.budget_id).scalar_subquery(),
+        "bank": select(Bank.name).where(Bank.id == Card.bank_id).scalar_subquery(),
+        # * 1.0 keeps SQLite from dividing whole numbers.
+        "share": Card.amount
+        * 1.0
+        / func.nullif(
+            select(Budget.current_amount).where(Budget.id == Card.budget_id).scalar_subquery(), 0
+        ),
+        "balance": func.coalesce(
+            select(Balance.amount).where(Balance.card_id == Card.id).scalar_subquery(), 0
+        ),
+    }
     searchable = (Card.name,)
 
     def get_for_user(self, card_id: int, user_id: int) -> Card | None:

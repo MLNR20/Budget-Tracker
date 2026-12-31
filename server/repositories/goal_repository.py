@@ -14,6 +14,7 @@ class GoalRepository(BaseRepository[Goal]):
     searchable = (Goal.name, Goal.plan)
     # Open goals first, soonest deadline first (goals without a deadline last).
     default_order = (Goal.is_achieved.asc(), Goal.target_date.asc().nulls_last(), Goal.id.asc())
+    dated = "target_date"
 
     def get_for_user(self, goal_id: int, user_id: int) -> Goal | None:
         return self.first(id=goal_id, user_id=user_id)

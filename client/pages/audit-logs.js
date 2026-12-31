@@ -29,6 +29,7 @@ const auditPage = createReadOnlyTable($("view-audit"), {
   title: "Audit logs",
   description: "Who viewed and changed what, newest first.",
   fetchPage: Services.auditLogs.page,
+  defaultDir: "desc", // newest first
   columns: [
     {
       label: "When",
@@ -37,14 +38,16 @@ const auditPage = createReadOnlyTable($("view-audit"), {
     },
     {
       label: "User",
+      sortKey: "user",
       render: (log) =>
         log.sent_by_email ? escapeHtml(log.sent_by_email) : '<span class="text-slate-400">Not signed in</span>',
     },
-    { label: "Action", render: (log) => `<span class="whitespace-nowrap font-medium">${escapeHtml(auditAction(log.payload))}</span>` },
-    { label: "Request", render: (log) => `<code class="text-xs">${escapeHtml(`${log.payload.method} ${log.payload.path}`)}</code>` },
+    { label: "Action", sortKey: "action", render: (log) => `<span class="whitespace-nowrap font-medium">${escapeHtml(auditAction(log.payload))}</span>` },
+    { label: "Request", sortKey: "request", render: (log) => `<code class="text-xs">${escapeHtml(`${log.payload.method} ${log.payload.path}`)}</code>` },
     { label: "Details", render: (log) => auditDetails(log.payload) },
     {
       label: "Result",
+      sortKey: "result",
       render: (log) => badge(`${log.success ? "OK" : "Failed"} ${log.payload.status_code}`, log.success ? "green" : "gray"),
     },
   ],

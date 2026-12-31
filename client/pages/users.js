@@ -11,16 +11,18 @@ const createdColumn = {
 };
 const statusColumn = {
   label: "Status",
+  sortKey: "status",
   render: (row) => (row.is_active ? badge("Active", "green") : badge("Deleted", "gray")),
 };
 const fullNameOf = (user) => `${user.first_name} ${user.last_name}`;
 
 // Downloads the whole list (not just the page on screen) with the table's search and sort.
-async function downloadList(list, format, { search, sort_by, sort_dir }) {
+async function downloadList(list, format, { search, sort_by, sort_dir, date_from }) {
   const file = await Services.reports.list(list, format, {
     search,
     sort_by,
     sort_dir,
+    date_from,
     tz_offset_minutes: -new Date().getTimezoneOffset(),
   });
   saveFile(file, `${list}-${todayIso()}.${format}`);
@@ -74,7 +76,7 @@ const accountsPage = createCrudPage($("view-accounts"), {
     columns: [
       { label: "Name", sortKey: "name", render: (a) => `<span class="font-medium">${escapeHtml(fullNameOf(a))}</span>` },
       { label: "Email", sortKey: "email", render: (a) => escapeHtml(a.email) },
-      { label: "Role", render: (a) => (a.role ? badge(a.role) : '<span class="text-slate-400">None</span>') },
+      { label: "Role", sortKey: "role", render: (a) => (a.role ? badge(a.role) : '<span class="text-slate-400">None</span>') },
       createdColumn,
       statusColumn,
     ],

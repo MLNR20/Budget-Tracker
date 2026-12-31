@@ -576,6 +576,33 @@ def check_user_management():
                          ("/accounts/csv", b"Name,Email,Role,Created,Status")):
         status, body = boss("GET", path)
         check(f"GET {path}", status == 200 and header in body, body[:200])
+    # Every sortable column, both ways, and a start date.
+    columns = {"accounts": "name email role date status", "roles": "name description date status",
+               "pages": "name visits last_opened status date",
+               "audit-logs": "date user action request result",
+               "expenses": "date description category amount user",
+               "transactions": "date description category type amount",
+               "cards": "name budget bank share amount balance", "budgets": "name amount date",
+               "banks": "name date", "recurring": "description frequency next_run_date amount",
+               "goals": "name target_amount target_date"}
+    broken = []
+    for path, names in columns.items():
+        for name in ["", *names.split()]:
+            for direction in ("asc", "desc"):
+                query = f"sort_by={name}&sort_dir={direction}&date_from=2000-01-01"
+                status = boss("GET", f"/{path}/paged?{query}&tz_offset_minutes=480")[0]
+                if status != 200:
+                    broken.append((path, name, direction, status))
+    check("every column sorts both ways", not broken, broken[:5])
+    for path in columns:
+        status, body = boss("GET", f"/{path}/paged?date_from=2100-01-01")
+        if status != 200 or body["total"] != 0:
+            broken.append((path, status, body))
+    check("a start date leaves out earlier rows", not broken, broken[:3])
+    newest = boss("GET", "/audit-logs/paged?sort_dir=desc")[1]["items"]
+    check("descending without a column is newest first",
+          [r["id"] for r in newest] == sorted((r["id"] for r in newest), reverse=True), newest[:2])
+
     check("role options still answer", boss("GET", "/roles/options")[0] == 200)
     access = cookie = None
 

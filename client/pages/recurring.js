@@ -47,6 +47,7 @@ const recurringPage = createCrudPage($("view-recurring"), {
       },
       {
         label: "Repeats",
+        sortKey: "frequency",
         render: (r) => `<p>${frequencyLabel(r.frequency)}</p>${r.end_date ? `<p class="whitespace-nowrap text-xs text-slate-500">until ${formatDay(r.end_date)}</p>` : ""}`,
       },
       { label: "Next", sortKey: "next_run_date", render: ruleStatus },

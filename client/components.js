@@ -530,6 +530,17 @@ function createPagedList({ fetchPage, render, pagerHost, pageSizes = [10, 25, 50
   };
 }
 
+// Rows already loaded, put in order by one field. Rows without a value go last either way.
+function sortedRows(rows, key, direction) {
+  const sign = direction === "desc" ? -1 : 1;
+  const blank = (v) => v === null || v === undefined || v === "";
+  return [...rows].sort((a, b) => {
+    const [x, y] = [a[key], b[key]];
+    if (blank(x) || blank(y)) return blank(x) - blank(y);
+    return sign * (key === "amount" ? Number(x) - Number(y) : String(x).localeCompare(String(y)));
+  });
+}
+
 // The same page shape the API returns, cut from an array that is already loaded.
 function pageOfArray(items, { page, page_size }) {
   const pages = Math.max(1, Math.ceil(items.length / page_size));
@@ -774,7 +785,7 @@ document.addEventListener(
 // True when a search or filter is narrowing the list (decides which "empty" message to show).
 const isFiltered = (query) =>
   Object.entries(query).some(
-    ([key, value]) => value && !["page", "page_size", "sort_by", "sort_dir"].includes(key)
+    ([key, value]) => value && !["page", "page_size", "sort_by", "sort_dir", "tz_offset_minutes"].includes(key)
   );
 
 const LAST_PAGE = 1_000_000; // the server answers with the real last page
@@ -808,6 +819,10 @@ function createDataTable(host, config) {
   let table = null; // the DataTables instance
   const comboboxes = new Map(); // the filter dropdowns of the table on screen, by name
   let filters = {}; // chosen values of the filter dropdowns
+  let dateFrom = ""; // "yyyy-mm-dd": only rows dated on or after it
+  let direction = null; // "asc" | "desc" once the order button is used
+  let dateInput = null;
+  let orderButton = null;
   let rows = [];
   let before = 0; // rows on earlier pages, so the numbering carries on
   let query = {}; // what was last asked of the server
@@ -833,6 +848,7 @@ function createDataTable(host, config) {
       title: escapeHtml(column.label),
       data: null,
       orderable: Boolean(column.sortKey),
+      orderSequence: ["asc", "desc"], // a heading switches between the two
       className: column.align === "right" ? "cell-end" : "",
       render: (_data, _type, row) => column.render(row),
     }));
@@ -870,6 +886,41 @@ function createDataTable(host, config) {
     return box.element;
   }
 
+  const usualDirection = config.defaultDir || "asc"; // how the server orders it unasked
+
+  function showDirection(dir) {
+    const [icon, label] = dir === "desc" ? ["sort-down", "Descending"] : ["sort-up-alt", "Ascending"];
+    orderButton.innerHTML = `<i class="bi bi-${icon}" aria-hidden="true"></i><span>${label}</span>`;
+    orderButton.setAttribute("aria-label", `Order: ${label.toLowerCase()}. Click to reverse.`);
+  }
+
+  function startDateBox() {
+    const wrapper = element("label", { className: "flex items-center gap-2" });
+    const text = element("span");
+    text.textContent = "Start date:";
+    dateInput = element("input", { type: "date", className: "table-control px-3" });
+    dateInput.value = dateFrom;
+    dateInput.addEventListener("change", () => {
+      if (dateInput.value && dateInput.value < "1900") return; // the year is still being typed
+      dateFrom = dateInput.value;
+      table.draw();
+    });
+    wrapper.append(text, dateInput);
+    return wrapper;
+  }
+
+  function orderToggle() {
+    orderButton = element("button", { type: "button", className: "table-control flex cursor-pointer items-center gap-2 px-3 hover:bg-slate-100" });
+    showDirection(direction || usualDirection);
+    orderButton.addEventListener("click", () => {
+      direction = (query.sort_dir || usualDirection) === "asc" ? "desc" : "asc";
+      // A sorted heading is reversed with it.
+      if (query.sort_by) table.order([[columns.findIndex((c) => c.sortKey === query.sort_by) + 1, direction]]);
+      table.draw();
+    });
+    return orderButton;
+  }
+
   // DataTables asks for a page; translate the request for our API and hand the answer back.
   function fetchRows(request, done) {
     const mine = generation;
@@ -881,9 +932,12 @@ function createDataTable(host, config) {
       page_size: request.length,
       search: request.search?.value.trim() || "",
       sort_by: column?.sortKey || null,
-      sort_dir: column ? order.dir : null,
+      sort_dir: column ? order.dir : direction,
+      date_from: dateFrom || null,
+      tz_offset_minutes: dateFrom ? -new Date().getTimezoneOffset() : null,
       ...filters,
     };
+    showDirection(asked.sort_dir || usualDirection);
     jumpTo = null;
     query = asked;
     const outdated = () => mine !== generation || asked !== query;
@@ -948,7 +1002,7 @@ function createDataTable(host, config) {
       drawCallback: afterDraw,
       // The search box (and any filters) on the left, "entries per page" on the right.
       layout: {
-        topStart: [...(search ? ["search"] : []), ...filterControls.map(filterBox)],
+        topStart: [...(search ? ["search"] : []), ...filterControls.map(filterBox), startDateBox(), orderToggle()],
         topEnd: "pageLength",
         bottomStart: "info",
         bottomEnd: { paging: { firstLast: false } },
@@ -973,6 +1027,7 @@ function createDataTable(host, config) {
   }
 
   function showFilterValues() {
+    if (dateInput) dateInput.value = dateFrom;
     for (const [name, box] of comboboxes) box.value = filters[name] ?? "";
   }
 
@@ -1002,6 +1057,8 @@ function createDataTable(host, config) {
     // Drop search, filters and sort and show the end of the list (where a new item lands).
     showLast() {
       filters = {};
+      dateFrom = "";
+      direction = null;
       jumpTo = LAST_PAGE;
       if (!table) return build();
       showFilterValues();
@@ -1030,6 +1087,8 @@ function createDataTable(host, config) {
       table = null;
       comboboxes.clear();
       filters = {};
+      dateFrom = "";
+      direction = null;
       rows = [];
       query = {};
       jumpTo = null;

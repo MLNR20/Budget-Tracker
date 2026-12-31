@@ -1,3 +1,4 @@
+from entities.user import User
 from datetime import datetime
 from decimal import Decimal
 from typing import Sequence
@@ -16,6 +17,9 @@ class TransactionRepository(BaseRepository[Transaction]):
         "category": Transaction.category,
         "type": Transaction.type,
         "amount": Transaction.amount,
+        "user": select(User.first_name + " " + User.last_name)
+        .where(User.id == Transaction.user_id)
+        .scalar_subquery(),
     }
     searchable = (Transaction.description, Transaction.category)
     default_order = (Transaction.date_created.desc(), Transaction.id.desc())  # newest first

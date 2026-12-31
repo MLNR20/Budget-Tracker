@@ -247,8 +247,11 @@ function mountExpenseTable(host, goal) {
   const today = todayIso();
   const table = createDataTable(host, {
     // The goal already carries all its expenses, so pages are cut here.
-    fetchPage: async (query) => {
-      const result = pageOfArray(goal.expenses, query);
+    fetchPage: async ({ date_from, sort_by, sort_dir, ...query }) => {
+      // They arrive in date order, undated ones last.
+      const from = goal.expenses.filter((e) => !date_from || e.planned_date >= date_from);
+      const list = sortedRows(from, sort_by || "planned_date", sort_dir);
+      const result = pageOfArray(list, query);
       goalsState.expensePosition = { page: result.page, page_size: result.page_size };
       return result;
     },
@@ -257,14 +260,17 @@ function mountExpenseTable(host, goal) {
     columns: [
       {
         label: "Paid",
+        sortKey: "is_paid",
         render: (e) => `<input type="checkbox" data-paid-expense="${e.id}" ${e.is_paid ? "checked" : ""} ${can("goals", "edit") ? "" : "disabled"} class="size-4 rounded border-slate-300" aria-label="Mark as paid" />`,
       },
       {
         label: "Expense",
+        sortKey: "description",
         render: (e) => `<p class="font-medium ${e.is_paid ? "text-slate-400 line-through" : ""}">${escapeHtml(e.description)}</p>${e.notes ? `<p class="text-xs text-slate-500">${escapeHtml(e.notes)}</p>` : ""}`,
       },
       {
         label: "Date",
+        sortKey: "planned_date",
         render: (e) => {
           if (!e.planned_date) return `<span class="text-slate-400">No date</span>`;
           const late = !e.is_paid && e.planned_date < today;
@@ -273,6 +279,7 @@ function mountExpenseTable(host, goal) {
       },
       {
         label: "Amount",
+        sortKey: "amount",
         align: "right",
         render: (e) => `<span class="whitespace-nowrap font-semibold">${money(e.amount)}</span>`,
       },

@@ -7,7 +7,7 @@ from pydantic import BaseModel
 
 from entities.base_entity import BaseEntity
 from repositories import BaseRepository
-from schemas.pagination import DEFAULT_PAGE_SIZE, Page, PageParams, SortDirection
+from schemas.pagination import DEFAULT_PAGE_SIZE, Page, PageParams
 from services.exceptions import BusinessRuleError
 
 E = TypeVar("E", bound=BaseEntity)
@@ -46,12 +46,9 @@ class PaginationService(Generic[E, R]):
         # Ten rows unless a real size was asked for; a zero would also divide by zero below.
         page_size = params.page_size if params.page_size >= 1 else DEFAULT_PAGE_SIZE
 
-        rows, total, page = self.repository.paginate(
-            page=params.page,
-            page_size=page_size,
-            search=(params.search or "").strip() or None,
-            sort_by=params.sort_by,
-            descending=params.sort_dir is SortDirection.desc,
+        rows, total, page = self.repository.paginate_by(
+            params,
+            page_size,
             **{name: value for name, value in filters.items() if value is not None},
         )
         return Page(

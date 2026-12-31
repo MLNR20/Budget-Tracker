@@ -103,6 +103,7 @@ const transactionPage = createCrudPage($("view-transactions"), {
     { label: "Export expenses", icon: "download", className: "btn-secondary", onClick: openExpenseExport },
   ],
   table: {
+    defaultDir: "desc", // newest first
     columns: Object.values(transactionColumns),
     controls: [searchControl("Search transactions"), TYPE_FILTER, categoryFilter],
     emptyText: "No transactions yet.",

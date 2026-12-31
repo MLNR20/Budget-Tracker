@@ -83,7 +83,7 @@ const rolesPage = createCrudPage($("view-roles"), {
   table: {
     columns: [
       { label: "Role", sortKey: "name", render: (r) => `<span class="font-medium">${escapeHtml(r.name)}</span>` },
-      { label: "Description", render: (r) => escapeHtml(r.description) },
+      { label: "Description", sortKey: "description", render: (r) => escapeHtml(r.description) },
       createdColumn,
       statusColumn,
     ],

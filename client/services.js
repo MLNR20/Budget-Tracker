@@ -5,8 +5,8 @@
 
 // What a pager asks for -> the query string every `/paged` endpoint takes.
 // (http.js leaves out anything blank.)
-function pageParams({ search, sort_by, sort_dir, ...input } = {}) {
-  return { ...input, search: search?.trim(), sort_by, sort_dir: sort_by ? sort_dir : null };
+function pageParams({ search, ...input } = {}) {
+  return { ...input, search: search?.trim() };
 }
 
 // Works for any kind of record: createPagedService("/banks")(input)

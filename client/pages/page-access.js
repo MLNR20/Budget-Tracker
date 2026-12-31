@@ -11,9 +11,10 @@ const pagesPage = createReadOnlyTable($("view-pages"), {
   fetchPage: Services.pages.page,
   columns: [
     { label: "Page", sortKey: "name", render: (p) => `<span class="font-medium">${escapeHtml(p.name)}</span>` },
-    { label: "Times opened", align: "right", render: (p) => String(p.visits) },
+    { label: "Times opened", sortKey: "visits", align: "right", render: (p) => String(p.visits) },
     {
       label: "Last opened",
+      sortKey: "last_opened",
       render: (p) =>
         p.last_opened
           ? `<span class="whitespace-nowrap text-slate-500">${utcDate(p.last_opened).toLocaleString()}</span>`

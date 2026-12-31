@@ -71,10 +71,11 @@ const cardsPage = createCrudPage($("view-cards"), {
         sortKey: "name",
         render: (c) => `<div class="flex items-center gap-3">${iconTile(safeIcon(c.icon))}<span class="font-medium">${escapeHtml(c.name)}</span></div>`,
       },
-      { label: "Budget", render: (c) => escapeHtml(c.budget_name) },
-      { label: "Bank", render: (c) => (c.bank_name ? escapeHtml(c.bank_name) : '<span class="text-slate-400">&ndash;</span>') },
+      { label: "Budget", sortKey: "budget", render: (c) => escapeHtml(c.budget_name) },
+      { label: "Bank", sortKey: "bank", render: (c) => (c.bank_name ? escapeHtml(c.bank_name) : '<span class="text-slate-400">&ndash;</span>') },
       {
         label: "Share of budget",
+        sortKey: "share",
         render: (c) => {
           const total = Number(c.budget_amount);
           return `${total > 0 ? Math.round((Number(c.amount) / total) * 100) : 0}%`;
@@ -88,6 +89,7 @@ const cardsPage = createCrudPage($("view-cards"), {
       },
       {
         label: "Balance",
+        sortKey: "balance",
         align: "right",
         render: (c) => `<span class="whitespace-nowrap">${money(c.balance)}</span>`,
       },

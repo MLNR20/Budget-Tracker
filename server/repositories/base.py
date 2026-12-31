@@ -1,10 +1,12 @@
+from datetime import date, datetime, time, timedelta, timezone, tzinfo
 from math import ceil
 from typing import Any, Generic, Sequence, TypeVar
 
-from sqlalchemy import func, or_, select
+from sqlalchemy import DateTime, func, or_, select
 from sqlalchemy.orm import Session
 
 from entities.base_entity import BaseEntity
+from schemas.pagination import PageParams, SortDirection
 
 T = TypeVar("T", bound=BaseEntity)
 
@@ -18,6 +20,9 @@ class BaseRepository(Generic[T]):
     sortable: dict[str, Any] = {}
     searchable: tuple[Any, ...] = ()
     default_order: tuple[Any, ...] = ()
+    # The `sortable` name of the date that a start date filters on and that ascending/descending
+    # orders by when no column is chosen. Lists without it use `date_created`.
+    dated: str = "date"
 
     def __init__(self, session: Session):
         self.session = session
@@ -33,21 +38,53 @@ class BaseRepository(Generic[T]):
             stmt = stmt.order_by(*order_by)
         return self.session.scalars(stmt.offset(skip).limit(limit)).all()
 
+    def paginate_by(
+        self, params: PageParams, page_size: int, **filters: Any
+    ) -> tuple[Sequence[T], int, int]:
+        """`paginate`, asked with a pagination object. Its `sort_dir` puts the items in ascending
+        or descending order, by `sort_by` or, when no column is chosen, by their date. With
+        neither, the list keeps its own default order.
+        """
+        direction = params.sort_dir
+        return self.paginate(
+            page=params.page,
+            page_size=page_size,
+            search=(params.search or "").strip() or None,
+            sort_by=params.sort_by,
+            descending=None if direction is None else direction is SortDirection.desc,
+            date_from=params.date_from,
+            tz=timezone(timedelta(minutes=params.tz_offset_minutes)),
+            **filters,
+        )
+
+    def _date_column(self) -> Any:
+        return self.sortable.get(self.dated, self.model.date_created)
+
     def paginate(
         self,
         page: int,
         page_size: int,
         search: str | None = None,
         sort_by: str | None = None,
-        descending: bool = False,
+        descending: bool | None = None,
+        date_from: date | None = None,
+        tz: tzinfo = timezone.utc,
         **filters: Any,
     ) -> tuple[Sequence[T], int, int]:
         """Return `(rows, total, page)`. A page past the end is clamped to the last page, so
         deleting the only row on the last page doesn't leave the caller looking at nothing.
 
-        `sort_by` must be a key of `sortable` (the service layer checks this).
+        `sort_by` must be a key of `sortable` (the service layer checks this). `date_from` keeps
+        rows dated on or after that day, as seen in `tz`.
         """
         stmt = select(self.model).filter_by(**filters)
+        dated = self._date_column()
+        if date_from:
+            start: date = max(date_from, date(1900, 1, 1))  # a half-typed year can't overflow
+            if isinstance(dated.type, DateTime):
+                # Stored timestamps are UTC, so compare with that day's midnight in UTC.
+                start = datetime.combine(start, time.min, tz).astimezone(timezone.utc)
+            stmt = stmt.where(dated >= start)
         if search and self.searchable:
             # autoescape: "%" and "_" typed by the user are matched literally.
             stmt = stmt.where(
@@ -56,9 +93,13 @@ class BaseRepository(Generic[T]):
         total = self.session.scalar(select(func.count()).select_from(stmt.subquery()))
         page = min(page, max(1, ceil(total / page_size)))
 
-        if sort_by:
-            keys = (self.sortable[sort_by], self.model.id)  # id breaks ties: stable pages
-            order = tuple(k.desc() if descending else k.asc() for k in keys)
+        if sort_by or descending is not None:
+            key = self.sortable[sort_by] if sort_by else dated
+            # Rows without a value go last either way; id breaks ties, for stable pages.
+            order = (
+                key.desc().nulls_last() if descending else key.asc().nulls_last(),
+                self.model.id.desc() if descending else self.model.id.asc(),
+            )
         else:
             order = self.default_order or (self.model.id.asc(),)
 

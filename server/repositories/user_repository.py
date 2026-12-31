@@ -1,6 +1,8 @@
+from entities.user_role import UserRole
+from entities.role import Role
 from typing import Iterable, Sequence
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 
 from entities.user import User
 from repositories.base import BaseRepository
@@ -8,7 +10,20 @@ from repositories.base import BaseRepository
 
 class UserRepository(BaseRepository[User]):
     model = User
-    sortable = {"name": User.first_name, "email": User.email, "date": User.date_created}
+    sortable = {
+        "name": User.first_name,
+        "email": User.email,
+        "date": User.date_created,
+        "status": User.is_active,
+        # An account with no assigned role has the User role.
+        "role": func.coalesce(
+            select(Role.name)
+            .join(UserRole, UserRole.role_id == Role.id)
+            .where(UserRole.user_id == User.id, UserRole.is_active)
+            .scalar_subquery(),
+            "User",
+        ),
+    }
     searchable = (User.first_name, User.last_name, User.email)
 
     def get_by_email(self, email: str) -> User | None:

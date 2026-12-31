@@ -23,6 +23,7 @@ const expenseCards = {
 
 const expenseTable = createDataTable(expensePart("table"), {
   fetchPage: Services.expenses.page,
+  defaultDir: "desc", // newest first
   onError: showExpensesError,
   columns: [
     {
@@ -32,6 +33,7 @@ const expenseTable = createDataTable(expensePart("table"), {
     },
     {
       label: "User",
+      sortKey: "user",
       render: (e) =>
         `<span class="font-medium">${escapeHtml(e.user_name)}</span><span class="block text-xs text-slate-500">${escapeHtml(e.user_email)}</span>`,
     },

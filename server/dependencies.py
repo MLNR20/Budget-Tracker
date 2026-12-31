@@ -1,6 +1,7 @@
 import ipaddress
 import logging
 from functools import cache
+from datetime import date
 from typing import Annotated
 
 from fastapi import Depends, HTTPException, Query, Request, status
@@ -92,11 +93,14 @@ def get_page_params(
     page_size: int = Query(DEFAULT_PAGE_SIZE, ge=1, le=MAX_PAGE_SIZE),
     search: str | None = Query(None, max_length=100),
     sort_by: str | None = Query(None, max_length=30),
-    sort_dir: SortDirection = SortDirection.asc,
+    sort_dir: SortDirection | None = None,
+    date_from: date | None = Query(None),
+    tz_offset_minutes: int = Query(0, ge=-840, le=840, description="Minutes east of UTC"),
 ) -> PageParams:
     """The query string shared by every `/paged` endpoint."""
     return PageParams(
-        page=page, page_size=page_size, search=search, sort_by=sort_by, sort_dir=sort_dir
+        page=page, page_size=page_size, search=search, sort_by=sort_by, sort_dir=sort_dir,
+        date_from=date_from, tz_offset_minutes=tz_offset_minutes,
     )
 
 
