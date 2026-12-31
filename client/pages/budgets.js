@@ -27,7 +27,7 @@ function budgetSplitHtml(budget) {
 }
 
 function budgetCardChips(budget) {
-  if (!budget.cards.length) return `<span class="text-slate-400">No cards</span>`;
+  if (!budget.cards.length) return "";
   return `<ul class="flex max-w-md flex-wrap gap-2">${budget.cards
     .map(
       (c) => `
