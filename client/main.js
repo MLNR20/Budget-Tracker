@@ -1,6 +1,9 @@
 // The app's entry point: sets up the shell and every page, then signs in.
 import { boot } from "./auth/auth.js";
 import "./core/navigation.js";
+import "./core/navbar-search.js";
+import "./core/theme.js";
+import "./core/fullscreen.js";
 import "./auth/google.js";
 import "./pages/shared.js";
 import "./pages/transaction-columns.js";

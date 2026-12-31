@@ -52,6 +52,7 @@ const NAV_INACTIVE = ["text-slate-600", "hover:bg-slate-100"];
 /* ---- the page listener: every page change goes through here ---- */
 
 let currentView = null;
+export const activeView = () => currentView;
 
 // Report the page to the server, which records it and answers with the current permissions, so a
 // change an administrator made applies here without signing in again.

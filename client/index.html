@@ -6,6 +6,44 @@
   <!-- API address, only needed when the client is hosted apart from the API (see DEPLOY.md). -->
   <meta name="api-url" content="" />
   <title>Budget Tracker</title>
+  <!-- Night mode, applied before the first paint (see core/theme.js). -->
+  <script>
+    if (localStorage.getItem("budget-tracker-theme") === "dark") document.documentElement.classList.add("dark");
+  </script>
+  <style>
+    /* Night mode: the same Tailwind classes, with darker values behind them. "White" is the
+       surface colour and the greys run the other way, so no page needs styles of its own. */
+    html.dark {
+      color-scheme: dark;
+      --color-white: #111a2b;
+      --color-slate-50: #17202f;
+      --color-slate-100: #1f2a3c;
+      --color-slate-200: #2b3649;
+      --color-slate-300: #3d4a60;
+      --color-slate-400: #7c8ba3;
+      --color-slate-500: #94a3b8;
+      --color-slate-600: #b6c2d4;
+      --color-slate-700: #d3dbe7;
+      --color-slate-800: #e7ecf3;
+      --color-slate-900: #f8fafc;
+      --color-blue-50: #172a4d;
+      --color-red-50: #3b1a1f;
+      --color-red-300: #7f2d35;
+      --color-red-600: #f87171;
+      --color-red-700: #fca5a5;
+      --color-emerald-50: #10312a;
+      --color-emerald-200: #1f5c4a;
+      --color-emerald-600: #34d399;
+      --color-emerald-700: #6ee7b7;
+      --color-emerald-800: #a7f3d0;
+      --color-amber-50: #38290f;
+      --color-amber-700: #fcd34d;
+    }
+    /* What must stay white, lighten, or stay dark. */
+    html.dark .text-white, html.dark .btn-primary, html.dark .dt-paging-button.current { color: #fff; }
+    html.dark .text-blue-600 { color: #60a5fa; }
+    html.dark dialog::backdrop, html.dark .bg-slate-900\/30, html.dark .bg-slate-900\/40 { background-color: rgb(0 0 0 / 0.6); }
+  </style>
   <link rel="icon" href="favicon.svg" type="image/svg+xml" />
 
   <!-- Poppins font -->
@@ -315,16 +353,26 @@
       <!-- Right side: the scrolling page content -->
       <div class="flex min-h-0 min-w-0 flex-1 flex-col">
       <!-- Top bar: the sidebar toggle (a menu button on phones), today's date and time, and the bell. -->
-      <header class="flex h-14 shrink-0 items-center gap-3 border-b border-slate-200 bg-white px-3 md:px-6">
-        <button id="sidebar-toggle" type="button" class="btn-icon max-md:hidden" aria-label="Toggle sidebar" aria-controls="sidebar" aria-expanded="true">
-          <i class="bi bi-layout-sidebar"></i>
-        </button>
-        <button id="sidebar-open" type="button" class="btn-icon md:hidden" aria-label="Open menu" aria-controls="sidebar">
-          <i class="bi bi-list text-lg leading-none"></i>
-        </button>
-        <span class="flex items-center gap-2 font-semibold text-blue-600 md:hidden"><img src="favicon.svg" alt="" class="size-7" /><span class="max-sm:hidden">Budget Tracker</span></span>
-        <div class="ml-auto flex items-center gap-3">
-          <time id="now" class="text-sm text-slate-500"></time>
+      <!-- Three parts: the sidebar button, the search (centred), and the time and buttons. -->
+      <header class="grid h-14 shrink-0 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 border-b border-slate-200 bg-white px-3 md:grid-cols-[1fr_minmax(0,28rem)_1fr] md:px-6">
+        <div class="flex items-center gap-3">
+          <button id="sidebar-toggle" type="button" class="btn-icon max-md:hidden" aria-label="Toggle sidebar" aria-controls="sidebar" aria-expanded="true">
+            <i class="bi bi-layout-sidebar"></i>
+          </button>
+          <button id="sidebar-open" type="button" class="btn-icon md:hidden" aria-label="Open menu" aria-controls="sidebar">
+            <i class="bi bi-list text-lg leading-none"></i>
+          </button>
+          <span class="flex items-center gap-2 font-semibold text-blue-600 md:hidden"><img src="favicon.svg" alt="" class="size-7" /><span class="max-sm:hidden">Budget Tracker</span></span>
+        </div>
+        <div id="navbar-search" class="relative min-w-0">
+          <i class="bi bi-search pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm text-slate-400" aria-hidden="true"></i>
+          <input type="text" class="input pl-9" placeholder="Search…" autocomplete="off" spellcheck="false" role="combobox" aria-label="Search pages and lists" aria-expanded="false" aria-controls="navbar-results" aria-autocomplete="list">
+          <ul id="navbar-results" role="listbox" aria-label="Search results" class="absolute left-0 top-full z-30 mt-1 hidden max-h-80 w-full min-w-64 overflow-y-auto rounded-md border border-slate-200 bg-white py-1 text-sm shadow-lg"></ul>
+        </div>
+        <div class="flex items-center justify-end gap-2">
+          <time id="now" class="mr-1 whitespace-nowrap text-sm text-slate-500 max-lg:hidden"></time>
+          <button id="theme-toggle" type="button" class="cursor-pointer rounded-lg px-2 py-1 text-slate-500 transition hover:bg-slate-100"></button>
+          <button id="fullscreen-toggle" type="button" class="btn-icon max-sm:hidden"></button>
           <details id="notifications" class="relative">
             <summary class="btn-icon cursor-pointer list-none [&::-webkit-details-marker]:hidden" aria-label="Notifications" title="Notifications">
               <i class="bi bi-bell"></i>

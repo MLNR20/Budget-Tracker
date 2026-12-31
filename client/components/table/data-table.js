@@ -2,6 +2,7 @@ import { makeTypeable } from "../combobox.js";
 import { tableColumns } from "./columns.js";
 import { createTableToolbar } from "./toolbar.js";
 import { element } from "../../core/dom.js";
+import { onSearch } from "../../core/views.js";
 
 // The DataTables library, fed one page at a time: fetching, drawing and the table's lifecycle.
 // Its columns come from columns.js and the controls above it from toolbar.js.
@@ -168,6 +169,15 @@ export function createDataTable(host, config) {
     const row = rows.find((r) => r.id === Number(button.dataset.id));
     if (row) actions.find((a) => a.name === button.dataset.action)?.onClick(row, button);
   });
+
+  // The top bar's search. It looks through the whole list, so filters set earlier are cleared.
+  function searchFor(text) {
+    toolbar.clear();
+    if (!table) build();
+    table?.search(text).draw();
+  }
+  const view = host.closest('[id^="view-"]')?.id.slice("view-".length);
+  if (view && toolbar.search) onSearch(view, searchFor);
 
   return {
     // Fetch the current page again (building the table the first time).
