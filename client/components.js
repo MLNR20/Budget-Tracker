@@ -971,9 +971,34 @@ function createBreadcrumbs(view, title) {
   current.setAttribute("aria-current", "page");
   add(current);
 
-  const nav = element("nav", { className: "mb-4" });
+  const nav = element("nav", { className: "mb-8" });
   nav.setAttribute("aria-label", "Breadcrumb");
   nav.append(list);
+  return nav;
+}
+
+/* ------------------------------------------------------------------ */
+/* Nav tabs: switch between pages that belong together                 */
+/* ------------------------------------------------------------------ */
+
+// tabs: [{ view, label, icon }], each a page in the sidebar; `current` is the one being drawn.
+function createNavTabs(tabs, current) {
+  const nav = element("nav", { className: "mb-4 flex flex-wrap gap-1 border-b border-slate-200" });
+  nav.setAttribute("aria-label", "Sections");
+  for (const { view, label, icon } of tabs) {
+    const active = view === current;
+    const tab = element("button", {
+      type: "button",
+      className: `-mb-px flex items-center gap-2 whitespace-nowrap border-b-2 px-4 py-2 text-sm font-medium ${
+        active ? "border-blue-600 text-blue-600" : "border-transparent text-slate-500 hover:text-slate-800"
+      }`,
+    });
+    tab.innerHTML = `<i class="bi bi-${escapeHtml(icon)}"></i>${escapeHtml(label)}`;
+    tab.dataset.needs = `${view}:view`; // hidden from someone who may not open that page
+    if (active) tab.setAttribute("aria-current", "page");
+    else tab.addEventListener("click", () => showView(view));
+    nav.append(tab);
+  }
   return nav;
 }
 
@@ -982,20 +1007,22 @@ function createBreadcrumbs(view, title) {
 /* ------------------------------------------------------------------ */
 
 /*
- * createPage(host, { title, description })
+ * createPage(host, { title, description, tabs })   // tabs: optional, see createNavTabs()
  * Fills `host` (in a "view-..." section) with a page: breadcrumbs, the title, subheader and
  * buttons, then the card.
  * Returns { header, body, panel }: add buttons with header.addButton(), put the content in
  * `body` (the card, also `panel`), and anything else that belongs above the card before `panel`.
  */
-function createPage(host, { title, description }) {
+function createPage(host, { title, description, tabs }) {
   const page = element("div", { className: "page page-layout" });
   const top = element("div");
   const panel = element("section", { className: "panel" });
   const body = element("div");
   panel.append(body);
   const view = host.closest('[id^="view-"]')?.id.slice("view-".length);
-  page.append(createBreadcrumbs(view, title), top, panel);
+  page.append(createBreadcrumbs(view, title), top);
+  if (tabs) page.append(createNavTabs(tabs, view));
+  page.append(panel);
   host.replaceChildren(page);
   return { header: createPageHeader(top, { title, description }), body, panel };
 }

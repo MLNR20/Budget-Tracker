@@ -52,9 +52,16 @@ const restoreAction = (service) => ({
 const isActive = (row) => row.is_active;
 const isSelf = (row) => row?.id === currentUser.id;
 
+// Users and Roles share a tab bar under their headers.
+const PEOPLE_TABS = [
+  { view: "accounts", label: "Users", icon: "people" },
+  { view: "roles", label: "Roles", icon: "shield-lock" },
+];
+
 const accountsPage = createCrudPage($("view-accounts"), {
   title: "User management",
   description: "Add, edit and remove people and their roles.",
+  tabs: PEOPLE_TABS,
   addLabel: "New user",
   service: Services.accounts,
   headerActions: exportActions("accounts"),
