@@ -940,23 +940,64 @@ function createPageHeader(host, { title, description }) {
 }
 
 /* ------------------------------------------------------------------ */
-/* Page layout: one card holding the page header and then the content  */
+/* Breadcrumbs: Home / sidebar group / page, read from the sidebar     */
+/* ------------------------------------------------------------------ */
+
+function createBreadcrumbs(view, title) {
+  const list = element("ol", { className: "flex flex-wrap items-center gap-2 text-sm text-slate-500" });
+  const add = (node) => {
+    const item = element("li", { className: "flex items-center gap-2" });
+    if (list.childElementCount) {
+      const divider = element("i", { className: "bi bi-chevron-right text-xs text-slate-400" });
+      divider.setAttribute("aria-hidden", "true");
+      item.append(divider);
+    }
+    item.append(node);
+    list.append(item);
+    return item;
+  };
+
+  // The dashboard is home; the link goes away for someone who may not open it.
+  const home = element("button", { type: "button", className: "hover:text-blue-600 hover:underline", text: "Home" });
+  home.addEventListener("click", () => showView("dashboard")); // showView() comes from app.js
+  add(home).dataset.needs = "dashboard:view";
+
+  // The group is the heading above this page's button in the sidebar.
+  let node = document.querySelector(`#sidebar [data-view="${view}"]`)?.previousElementSibling;
+  while (node && !node.classList.contains("nav-label")) node = node.previousElementSibling;
+  if (node) add(element("span", { text: node.textContent.trim() }));
+
+  const current = element("span", { className: "font-medium text-slate-700", text: title });
+  current.setAttribute("aria-current", "page");
+  add(current);
+
+  const nav = element("nav", { className: "mb-3" });
+  nav.setAttribute("aria-label", "Breadcrumb");
+  nav.append(list);
+  return nav;
+}
+
+/* ------------------------------------------------------------------ */
+/* Page layout: breadcrumbs, then a card with the header and content   */
 /* ------------------------------------------------------------------ */
 
 /*
  * createPage(host, { title, description })
- * Fills `host` with a page: a card with the title, subheader and buttons at the top.
- * Returns { header, body }: add buttons with header.addButton(), put the content in `body`.
+ * Fills `host` (in a "view-..." section) with a page: breadcrumbs, then a card with the title,
+ * subheader and buttons at the top.
+ * Returns { header, body, panel }: add buttons with header.addButton(), put the content in
+ * `body`, and anything that belongs above the card before `panel`.
  */
 function createPage(host, { title, description }) {
-  const page = element("div", { className: "page" });
+  const page = element("div", { className: "page page-layout" });
   const panel = element("section", { className: "panel" });
   const top = element("div");
   const body = element("div");
   panel.append(top, body);
-  page.append(panel);
+  const view = host.closest('[id^="view-"]')?.id.slice("view-".length);
+  page.append(createBreadcrumbs(view, title), panel);
   host.replaceChildren(page);
-  return { header: createPageHeader(top, { title, description }), body };
+  return { header: createPageHeader(top, { title, description }), body, panel };
 }
 
 /* ------------------------------------------------------------------ */

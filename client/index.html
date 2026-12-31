@@ -76,8 +76,10 @@
     /* Edge draws its own reveal button; ours is the only eye. */
     input::-ms-reveal { display: none; }
 
-    /* A page made of one panel is as tall as the screen (less the p-6 above and below it). */
-    main .page > .panel:only-child { min-height: calc(100dvh - 6.5rem); } /* and the 3.5rem top bar */
+    /* A page is as tall as the screen, its card taking what is left above. */
+    /* 6.5rem: the p-6 above and below the page, and the 3.5rem top bar. */
+    main .page-layout { display: flex; flex-direction: column; min-height: calc(100dvh - 6.5rem); }
+    main .page-layout > .panel { flex: 1; }
   </style>
 
   <!-- Icons only (Bootstrap Icons font) -->
