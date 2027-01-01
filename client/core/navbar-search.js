@@ -12,7 +12,7 @@ const list = box.querySelector("ul");
 let choices = []; // [{ label, icon, run() }] for what is typed now
 let active = 0; // the one Enter would choose
 
-const pageName = (button) => button.title || button.textContent.trim();
+const pageName = (button) => button.dataset.name || button.title || button.textContent.trim();
 
 function choicesFor(text) {
   const pages = navButtons().filter((b) => can(b.dataset.view));

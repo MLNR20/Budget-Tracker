@@ -71,11 +71,14 @@ export function showView(name) {
   if (!can(name)) name = firstAllowedView();
   currentView = name;
   localStorage.setItem(VIEW_KEY, name);
+  // The entry to highlight: a tab lights up the page it sits under, if that one is listed.
+  const under = navButtons().find((btn) => btn.dataset.view === name)?.dataset.under;
+  const entry = under && can(under) ? under : name;
   navButtons().forEach((btn) => {
-    const active = btn.dataset.view === name;
+    const active = btn.dataset.view === entry;
     btn.classList.add(...(active ? NAV_ACTIVE : NAV_INACTIVE));
     btn.classList.remove(...(active ? NAV_INACTIVE : NAV_ACTIVE));
-    $("view-" + btn.dataset.view).classList.toggle("hidden", !active);
+    $("view-" + btn.dataset.view).classList.toggle("hidden", btn.dataset.view !== name);
   });
   reportView(name);
   loadView(name);

@@ -116,6 +116,12 @@ export async function categoryField(current, preferred) {
   return { name: "category", label: "Category", type: "select", options: [...new Set([...names, value])], value };
 }
 
+// Cards and Banks share a tab bar under their headers.
+export const MONEY_TABS = [
+  { view: "cards", label: "Cards", icon: "credit-card" },
+  { view: "banks", label: "Banks", icon: "bank" },
+];
+
 export const EMAIL_PATTERN = /^\S+@\S+\.\S+$/;
 
 // Downloads the whole list (not just the page on screen) with the table's search and sort.

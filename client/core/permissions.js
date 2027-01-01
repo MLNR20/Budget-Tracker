@@ -21,7 +21,11 @@ export function applyAccess(next) {
   );
   permissionStyle.textContent = denied.length ? `${denied.join(",")}{display:none!important}` : "";
 
-  navButtons().forEach((button) => button.classList.toggle("hidden", !can(button.dataset.view)));
+  // A page with data-under is a tab of that page, so it has no entry of its own while that one shows.
+  navButtons().forEach((button) => {
+    const { view, under } = button.dataset;
+    button.classList.toggle("hidden", !can(view) || Boolean(under && can(under)));
+  });
   $("admin-nav").classList.toggle("hidden", !access.is_admin);
   // A heading with nothing left under it goes too.
   for (const label of document.querySelectorAll("#sidebar nav > .nav-label")) {

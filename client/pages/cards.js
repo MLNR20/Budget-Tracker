@@ -4,7 +4,7 @@ import { $, escapeHtml, money } from "../core/dom.js";
 import { CARD_ICONS, CARD_ICON_KEYWORDS, safeIcon } from "../core/icons.js";
 import { can } from "../core/permissions.js";
 import { onShow, onSignOut } from "../core/views.js";
-import { amountField, balanceField, cents, iconTile, moneyHtml, searchControl } from "./shared.js";
+import { MONEY_TABS, amountField, balanceField, cents, iconTile, moneyHtml, searchControl } from "./shared.js";
 
 /* The Cards page. */
 
@@ -67,6 +67,7 @@ export const confirmCardDelete = () => "Delete this card? Its amount goes back t
 const cardsPage = createCrudPage($("view-cards"), {
   title: "Cards",
   description: "Split your budgets into cards.",
+  tabs: MONEY_TABS,
   addLabel: "New card",
   permission: "cards",
   service: Services.cards,

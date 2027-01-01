@@ -292,12 +292,13 @@
             <i class="bi bi-piggy-bank text-base"></i>
             <span class="group-data-[collapsed=true]:hidden">Budgets</span>
           </button>
-          <button type="button" data-view="cards" title="Cards"
+          <!-- Cards and Banks share this entry and a tab bar. Banks is listed only for someone who can't open Cards. -->
+          <button type="button" data-view="cards" title="Cards &amp; banks" data-name="Cards"
             class="nav-item flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium group-data-[collapsed=true]:justify-center">
             <i class="bi bi-credit-card text-base"></i>
-            <span class="group-data-[collapsed=true]:hidden">Cards</span>
+            <span class="group-data-[collapsed=true]:hidden">Cards &amp; banks</span>
           </button>
-          <button type="button" data-view="banks" title="Banks"
+          <button type="button" data-view="banks" title="Banks" data-under="cards"
             class="nav-item flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium group-data-[collapsed=true]:justify-center">
             <i class="bi bi-bank text-base"></i>
             <span class="group-data-[collapsed=true]:hidden">Banks</span>

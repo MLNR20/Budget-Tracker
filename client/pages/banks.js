@@ -4,7 +4,7 @@ import { $, escapeHtml } from "../core/dom.js";
 import { safeIcon } from "../core/icons.js";
 import { onShow, onSignOut } from "../core/views.js";
 import { iconField } from "./cards.js";
-import { balanceField, iconTile, moneyHtml, searchControl, utcDate } from "./shared.js";
+import { MONEY_TABS, balanceField, iconTile, moneyHtml, searchControl, utcDate } from "./shared.js";
 
 /* The Banks page. */
 
@@ -13,6 +13,7 @@ import { balanceField, iconTile, moneyHtml, searchControl, utcDate } from "./sha
 const banksPage = createCrudPage($("view-banks"), {
   title: "Banks",
   description: "The banks you keep your money in.",
+  tabs: MONEY_TABS,
   addLabel: "New bank",
   permission: "banks",
   service: Services.banks,
