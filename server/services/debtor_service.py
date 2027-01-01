@@ -21,6 +21,12 @@ class DebtorService:
     def page(self, user_id: UUID, params: PageParams) -> Page[DebtorResponse]:
         return PaginationService(self.debtors, DebtorResponse).page(params, user_id=user_id)
 
+    def options(self, user_id: UUID):
+        """Every debtor by name, for dropdowns."""
+        return self.debtors.list(
+            limit=5000, order_by=(Debtor.first_name.asc(), Debtor.last_name.asc()), user_id=user_id
+        )
+
     def create(self, user_id: UUID, data: DebtorCreate) -> Debtor:
         return self.debtors.add(Debtor(user_id=user_id, **data.model_dump()))
 

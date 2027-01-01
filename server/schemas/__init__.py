@@ -1,6 +1,7 @@
 from schemas.audit_log import AuditLogResponse
 from schemas.bank import BankCreate, BankResponse, BankUpdate
-from schemas.debtor import DebtorCreate, DebtorResponse, DebtorUpdate
+from schemas.debt import DebtCreate, DebtResponse, DebtUpdate
+from schemas.debtor import DebtorCreate, DebtorOption, DebtorResponse, DebtorUpdate
 from schemas.money_source import BankSource, CardSource, MoneySources
 from schemas.budget import BudgetCreate, BudgetOption, BudgetResponse, BudgetUpdate
 from schemas.card import BudgetWithCards, CardCreate, CardResponse, CardUpdate, CardWithBudget
@@ -36,7 +37,11 @@ __all__ = [
     "BankCreate",
     "BankSource",
     "CardSource",
+    "DebtCreate",
+    "DebtResponse",
+    "DebtUpdate",
     "DebtorCreate",
+    "DebtorOption",
     "DebtorResponse",
     "DebtorUpdate",
     "MoneySources",

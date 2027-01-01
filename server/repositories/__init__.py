@@ -5,6 +5,7 @@ from repositories.budget_limit_repository import BudgetLimitRepository
 from repositories.budget_repository import BudgetRepository
 from repositories.card_repository import CardRepository
 from repositories.category_repository import CategoryRepository
+from repositories.debt_repository import DebtRepository
 from repositories.debtor_repository import DebtorRepository
 from repositories.goal_budget_repository import GoalBudgetRepository
 from repositories.goal_expense_repository import GoalExpenseRepository
@@ -28,6 +29,7 @@ __all__ = [
     "BudgetRepository",
     "CardRepository",
     "CategoryRepository",
+    "DebtRepository",
     "DebtorRepository",
     "GoalBudgetRepository",
     "GoalExpenseRepository",

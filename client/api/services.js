@@ -34,6 +34,7 @@ const RECORD_NAMES = {
   cards: "Card",
   categories: "Category",
   debtors: "Debtor",
+  debts: "Debt",
   goals: "Goal",
   pages: "Page",
   recurring: "Recurring transaction",
@@ -115,7 +116,11 @@ export const Services = {
     removeLimit: (id, categoryId) => api(`/budgets/${id}/limits/${categoryId}`, { method: "DELETE" }),
   },
   cards: resourceService("/cards"),
-  debtors: resourceService("/debtors"),
+  debtors: {
+    ...resourceService("/debtors"),
+    options: () => api("/debtors/options"), // every debtor by name, for dropdowns
+  },
+  debts: resourceService("/debts"),
   categories: {
     ...resourceService("/categories"),
     options: () => api("/categories/options"), // the user's categories by name, for dropdowns

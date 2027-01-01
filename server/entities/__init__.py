@@ -6,6 +6,7 @@ from entities.budget import Budget
 from entities.budget_limit import BudgetLimit
 from entities.card import Card
 from entities.category import Category
+from entities.debt import Debt
 from entities.debtor import Debtor
 from entities.goal import Goal
 from entities.goal_budget import GoalBudget
@@ -32,6 +33,7 @@ __all__ = [
     "BudgetLimit",
     "Card",
     "Category",
+    "Debt",
     "Debtor",
     "Frequency",
     "Goal",

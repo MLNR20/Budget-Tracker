@@ -21,7 +21,6 @@ const PAGE_SIZES = [1, 2, 3, 4, 5, 6, 7, 8, 10, 25, 50, 100]; // "entries per pa
  *   fetchPage(query),         // -> { items, total, page }
  *   controls,                 // [{ name, type: "search" | "select", label, options }]
  *   pageSize,                 // rows it opens with; 10 unless given
- *   defaultDir,               // "desc" if the server lists newest first
  *   startDate,                // false hides the "Start date" filter, for rows without a date
  *   globalSearch,             // false for a second table on a view: the top bar searches the first
  *   onError,
@@ -50,15 +49,7 @@ export function createDataTable(host, config) {
   const toolbar = createTableToolbar({
     controls: config.controls,
     startDate: config.startDate,
-    usualDirection: config.defaultDir,
     onChange: () => table.draw(), // back to the first page
-    onReverse: () => {
-      const direction = toolbar.reverse(query.sort_dir);
-      // A sorted heading is reversed with it.
-      const sorted = columns.findIndex((c) => c.sortKey === query.sort_by);
-      if (query.sort_by) table.order([[sorted + 1, direction]]); // 0 is the "#" column
-      table.draw();
-    },
   });
 
   // DataTables asks for a page; translate the request for our API and hand the answer back.
@@ -67,16 +58,14 @@ export function createDataTable(host, config) {
     const shownPage = Math.floor(request.start / request.length) + 1;
     const order = request.order[0];
     const column = order?.dir ? columns[order.column - 1] : null; // 0 is the "#" column
-    const chosen = toolbar.params();
     const asked = {
       page: jumpTo ?? shownPage,
       page_size: request.length,
       search: request.search?.value.trim() || "",
-      ...chosen,
+      ...toolbar.params(),
       sort_by: column?.sortKey || null,
-      sort_dir: column ? order.dir : chosen.sort_dir,
+      sort_dir: column ? order.dir : null,
     };
-    toolbar.showDirection(asked.sort_dir);
     jumpTo = null;
     query = asked;
     const outdated = () => mine !== generation || asked !== query;

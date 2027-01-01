@@ -203,6 +203,19 @@ def run_checks():
           (body.get("email"), body.get("relative"), body.get("payment_method")) == ("ana@example.com", "Ben", "cash"), body)
     status, _, body = call("PATCH", f"/debtors/{debtor['id']}", {"email": "nope"})
     check("a bad email is refused", status == 422, body)
+    debt = post("debt", "/debts", {"debtor_id": debtor["id"], "amount": "500.00",
+                                   "borrowed_date": "2026-12-01", "description": "Tuition"})
+    check("a debt names its debtor and starts unpaid",
+          (debt["debtor_name"], debt["status"]) == ("Ana Cruz", "unpaid"), debt)
+    status, _, body = call("PATCH", f"/debts/{debt['id']}", {"status": "paid"})
+    check("mark a debt paid", status == 200 and body["status"] == "paid", body)
+    status, _, body = call("GET", "/debts/paged?search=ana&status=paid&sort_by=debtor")
+    check("search and filter debts", status == 200 and body["total"] == 1, body)
+    status, _, body = call("POST", "/debts", {"debtor_id": str(uuid.uuid4()), "amount": "1",
+                                              "borrowed_date": "2026-12-01", "description": "x"})
+    check("a debt needs one of your debtors", status == 404, body)
+    status, _, body = call("GET", "/debtors/options")
+    check("debtor options", status == 200 and body[0]["first_name"] == "Ana", body)
     check("delete debtor", call("DELETE", f"/debtors/{debtor['id']}")[0] == 204)
 
     post("recurring", "/recurring", {"description": "Rent", "amount": "10.00", "type": "expense",
@@ -417,7 +430,7 @@ def check_user_management():
     check("User role opens the ordinary pages",
           mine["role"] == "User" and set(mine["permissions"]) ==
           {"dashboard", "analytics", "transactions", "recurring", "categories", "budgets", "cards",
-           "banks", "debtors", "goals", "profile"}, mine)
+           "banks", "debtors", "debts", "goals", "profile"}, mine)
     codes = [as_user(newcomer, "GET", p)[0] for p in
              ("/accounts/paged", "/roles/paged", "/roles/options", "/pages/paged",
               "/audit-logs/paged", "/expenses/paged", "/expenses/summary", "/expenses/csv",
@@ -692,7 +705,8 @@ def check_user_management():
                "expenses": "date description category amount user",
                "transactions": "date description category type amount",
                "cards": "name budget bank share amount balance", "budgets": "name amount spent left date",
-               "banks": "name date balance", "debtors": "first_name last_name contact_no email relative payment_method date updated", "recurring": "description frequency next_run_date amount", "categories": "name date",
+               "banks": "name date balance", "debtors": "first_name last_name contact_no email relative payment_method date updated",
+               "debts": "debtor date description amount status", "recurring": "description frequency next_run_date amount", "categories": "name date",
                "goals": "name target_amount target_date"}
     broken = []
     for path, names in columns.items():

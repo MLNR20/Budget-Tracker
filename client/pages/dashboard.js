@@ -38,7 +38,6 @@ function showTransactionsError(message) {
 
 const dashboardTable = createDataTable($("dashboard-table"), {
   fetchPage: Services.transactions.page,
-  defaultDir: "desc", // newest first
   columns: ["description", "category", "date", "amount"].map((key) => transactionColumns[key]),
   controls: [searchControl("Search transactions"), TYPE_FILTER],
   emptyText: "No transactions yet.",

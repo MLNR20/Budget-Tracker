@@ -62,6 +62,16 @@ class DebtorUpdate(BaseModel):
     _blanks = field_validator("email", "relative", "payment_method", mode="before")(_blank_as_none)
 
 
+class DebtorOption(BaseModel):
+    """A debtor in brief, for dropdowns."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: UUID
+    first_name: str
+    last_name: str
+
+
 class DebtorResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 

@@ -133,6 +133,12 @@ def counts() -> dict[str, int]:
         }
 
 
+def carried_over(before: dict[str, int]) -> dict[str, int]:
+    """The row counts now, for the tables there were before (later revisions add more)."""
+    now = counts()
+    return {name: now[name] for name in before}
+
+
 class GuidMigrationTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -167,7 +173,7 @@ class GuidMigrationTest(unittest.TestCase):
         before = counts()
 
         command.upgrade(alembic_config(), "head")
-        self.assertEqual(counts(), before)
+        self.assertEqual(carried_over(before), before)
         self.assert_links()
         with engine.connect() as connection:
             self.assertEqual(compare_metadata(MigrationContext.configure(connection), Base.metadata), [])
@@ -178,7 +184,7 @@ class GuidMigrationTest(unittest.TestCase):
             ids = connection.execute(text("SELECT id FROM transactions ORDER BY id")).scalars().all()
             self.assertEqual(ids, [1, 2])
         command.upgrade(alembic_config(), "head")
-        self.assertEqual(counts(), before)
+        self.assertEqual(carried_over(before), before)
         self.assert_links()
 
         # The rules that live in the database are still there.

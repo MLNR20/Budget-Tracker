@@ -32,7 +32,6 @@ const expenseCards = {
 
 const expenseTable = createDataTable(expensePart("table"), {
   fetchPage: Services.expenses.page,
-  defaultDir: "desc", // newest first
   onError: showExpensesError,
   columns: [
     {

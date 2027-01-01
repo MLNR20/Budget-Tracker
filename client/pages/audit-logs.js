@@ -35,7 +35,6 @@ const auditPage = createReadOnlyTable($("view-audit"), {
   title: "Audit logs",
   description: "Who viewed and changed what, newest first.",
   fetchPage: Services.auditLogs.page,
-  defaultDir: "desc", // newest first
   columns: [
     {
       label: "When",

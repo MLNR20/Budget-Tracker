@@ -2,7 +2,7 @@ from uuid import UUID
 from fastapi import APIRouter, status
 
 from dependencies import CurrentUser, DebtorSvc, Paging, allow
-from schemas import DebtorCreate, DebtorResponse, DebtorUpdate, Page
+from schemas import DebtorCreate, DebtorOption, DebtorResponse, DebtorUpdate, Page
 
 router = APIRouter(prefix="/debtors", tags=["debtors"])
 
@@ -19,6 +19,14 @@ def create_debtor(data: DebtorCreate, current_user: CurrentUser, service: Debtor
 def page_debtors(current_user: CurrentUser, service: DebtorSvc, paging: Paging):
     """`sort_by`: first_name, last_name, contact_no, date or updated."""
     return service.page(current_user.id, paging)
+
+
+@router.get(
+    "/options", response_model=list[DebtorOption],
+    dependencies=[allow("debtors:view", "debts:view")],
+)
+def debtor_options(current_user: CurrentUser, service: DebtorSvc):
+    return service.options(current_user.id)
 
 
 @router.get("/{debtor_id}", response_model=DebtorResponse, dependencies=[allow("debtors:view")])

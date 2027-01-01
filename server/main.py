@@ -22,6 +22,7 @@ from routers import (
     cards,
     categories,
     debtors,
+    debts,
     expenses,
     goals,
     pages,
@@ -115,6 +116,7 @@ app.include_router(cards.router)
 app.include_router(banks.router)
 app.include_router(categories.router)
 app.include_router(debtors.router)
+app.include_router(debts.router)
 app.include_router(transactions.router)
 app.include_router(recurring.router)
 app.include_router(goals.router)

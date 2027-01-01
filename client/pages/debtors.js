@@ -96,7 +96,7 @@ const debtorsPage = createCrudPage($("view-debtors"), {
       },
     ],
   }),
-  confirmDelete: (d) => `Delete the debtor "${d.first_name} ${d.last_name}"?`,
+  confirmDelete: (d) => `Delete the debtor "${d.first_name} ${d.last_name}" and their debts?`,
 });
 
 onShow("debtors", () => debtorsPage.load());

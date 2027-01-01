@@ -42,6 +42,7 @@ from migrations.baseline_schema import metadata as baseline
 from repositories import (
     BankRepository,
     CardRepository,
+    DebtRepository,
     DebtorRepository,
     BudgetLimitRepository,
     BudgetRepository,
@@ -51,12 +52,14 @@ from repositories import (
     UserRoleRepository,
 )
 from schemas.category import CategoryCreate, CategoryUpdate
+from schemas.debt import DebtCreate, DebtUpdate
 from schemas.debtor import DebtorCreate, DebtorUpdate
 from schemas.transaction import TransactionCreate, TransactionUpdate
 from schemas.expense import ExpenseResponse
 from schemas.pagination import PageParams
 from services.budget_limit_service import BudgetLimitService
 from services.category_service import CategoryService
+from services.debt_service import DebtService
 from services.debtor_service import DebtorService
 from services.funds_service import FundsService
 from services.clock import local_today
@@ -453,6 +456,52 @@ class DebtorTests(unittest.TestCase):
         debtor = self.debtors.create(self.user, DebtorCreate(first_name="Ana", last_name="Cruz"))
         with self.assertRaises(NotFoundError):
             self.debtors.get(debtor.id, new_user(self.session, "nosy@example.com").id)
+
+
+class DebtTests(unittest.TestCase):
+    def setUp(self):
+        empty_database()
+        init_db()
+        self.session = SessionLocal()
+        self.addCleanup(self.session.close)
+        self.user = new_user(self.session, "lender@example.com").id
+        self.debtors = DebtorService(DebtorRepository(self.session))
+        self.debts = DebtService(DebtRepository(self.session), DebtorRepository(self.session))
+        self.ana = self.debtors.create(self.user, DebtorCreate(first_name="Ana", last_name="Cruz")).id
+
+    def lend(self, **more):
+        data = {"debtor_id": self.ana, "amount": "500", "borrowed_date": local_today(),
+                "description": "Tuition", **more}
+        return self.debts.create(self.user, DebtCreate(**data))
+
+    def test_a_debt_belongs_to_a_debtor_and_starts_unpaid(self):
+        debt = self.lend()
+        self.assertEqual((debt.debtor_name, debt.status.value), ("Ana Cruz", "unpaid"))
+        self.debts.update(debt.id, self.user, DebtUpdate(status="paid"))
+        self.assertEqual((debt.status.value, debt.amount), ("paid", Decimal("500")))
+        page = self.debts.page(self.user, PageParams(search="ana cr", sort_by="debtor"))
+        self.assertEqual(page.total, 1)
+
+    def test_bad_values_are_refused(self):
+        for bad in ({"amount": "0"}, {"description": "  "}, {"status": "forgiven"}):
+            with self.assertRaises(ValueError):
+                self.lend(**bad)
+        with self.assertRaises(BusinessRuleError):
+            self.lend(borrowed_date=local_today() + timedelta(days=3))
+
+    def test_someone_elses_debtor_or_debt_is_not_found(self):
+        debt = self.lend()
+        other = new_user(self.session, "nosy@example.com").id
+        with self.assertRaises(NotFoundError):
+            self.debts.get(debt.id, other)
+        self.user = other
+        with self.assertRaises(NotFoundError):
+            self.lend()
+
+    def test_deleting_a_debtor_removes_their_debts(self):
+        self.lend()
+        self.debtors.delete(self.ana, self.user)
+        self.assertEqual(self.debts.page(self.user, PageParams()).total, 0)
 
 
 class IdTests(unittest.TestCase):

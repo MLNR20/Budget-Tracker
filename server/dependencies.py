@@ -17,6 +17,7 @@ from repositories.budget_limit_repository import BudgetLimitRepository
 from repositories.budget_repository import BudgetRepository
 from repositories.card_repository import CardRepository
 from repositories.category_repository import CategoryRepository
+from repositories.debt_repository import DebtRepository
 from repositories.debtor_repository import DebtorRepository
 from repositories.password_reset_token_repository import PasswordResetTokenRepository
 from repositories import GoalBudgetRepository, GoalExpenseRepository, GoalRepository
@@ -35,6 +36,7 @@ from schemas.pagination import DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE, PageParams, Sor
 from security import decode_access_token
 from services.budget_limit_service import BudgetLimitService
 from services.category_service import CategoryService
+from services.debt_service import DebtService
 from services.debtor_service import DebtorService
 from services.funds_service import FundsService
 from services import (
@@ -257,6 +259,13 @@ def get_debtor_service(db: DbSession) -> DebtorService:
 
 
 DebtorSvc = Annotated[DebtorService, Depends(get_debtor_service)]
+
+
+def get_debt_service(db: DbSession) -> DebtService:
+    return DebtService(DebtRepository(db), DebtorRepository(db))
+
+
+DebtSvc = Annotated[DebtService, Depends(get_debt_service)]
 
 
 def get_current_user(token: Annotated[str, Depends(oauth2_scheme)], users: UserRepo) -> User:

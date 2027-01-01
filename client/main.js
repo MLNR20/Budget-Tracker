@@ -15,6 +15,7 @@ import "./pages/dashboard.js";
 import "./pages/cards.js";
 import "./pages/banks.js";
 import "./pages/debtors.js";
+import "./pages/debts.js";
 import "./pages/budgets.js";
 import "./pages/goals.js";
 import "./pages/profile.js";
