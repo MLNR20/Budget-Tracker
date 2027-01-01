@@ -103,47 +103,58 @@ const recurringPage = createCrudPage($("view-recurring"), {
       },
     },
   ],
-  form: async (rule) => ({
-    title: rule ? "Edit recurring" : "New recurring",
-    submitLabel: rule ? "Save changes" : "Add recurring",
-    submitIcon: rule ? "check-lg" : "plus-lg",
-    fields: [
-      descriptionField(rule?.description, "e.g. Rent"),
-      amountField(rule?.amount),
-      typeField(rule?.type),
-      await categoryField(rule?.category, "Bills"),
-      // Frequency and start date are fixed once created.
-      {
-        name: "frequency",
-        label: "Repeats",
-        type: "select",
-        options: FREQUENCY_OPTIONS,
-        value: rule?.frequency || "monthly",
-        disabled: Boolean(rule),
+  form: async (rule) => {
+    const category = await categoryField(rule?.category, "Bills");
+    let type = rule?.type ?? "expense";
+    return {
+      title: rule ? "Edit recurring" : "New recurring",
+      submitLabel: rule ? "Save changes" : "Add recurring",
+      submitIcon: rule ? "check-lg" : "plus-lg",
+      fields: [
+        descriptionField(rule?.description, "e.g. Rent"),
+        amountField(rule?.amount),
+        typeField(rule?.type),
+        category,
+        // Frequency and start date are fixed once created.
+        {
+          name: "frequency",
+          label: "Repeats",
+          type: "select",
+          options: FREQUENCY_OPTIONS,
+          value: rule?.frequency || "monthly",
+          disabled: Boolean(rule),
+        },
+        {
+          name: "start_date",
+          label: "Starts",
+          type: "date",
+          required: true,
+          requiredMessage: "Pick a start date.",
+          value: rule?.start_date || todayIso(),
+          disabled: Boolean(rule),
+        },
+        {
+          name: "end_date",
+          label: "Ends",
+          type: "date",
+          optional: true,
+          nullable: true,
+          value: rule?.end_date,
+          validate: (end, values) =>
+            end && end < values.start_date ? "The end date can't be before the start date." : "",
+        },
+      ],
+      toPayload: ({ frequency, start_date, ...values }) =>
+        rule ? values : { ...values, frequency, start_date },
+      // A new income entry is usually pay, so it starts on Salary.
+      onChange: (values, form) => {
+        if (rule || values.type === type) return;
+        type = values.type;
+        const wanted = type === "income" ? "Salary" : category.value;
+        if (category.options.includes(wanted)) form.set({ category: wanted });
       },
-      {
-        name: "start_date",
-        label: "Starts",
-        type: "date",
-        required: true,
-        requiredMessage: "Pick a start date.",
-        value: rule?.start_date || todayIso(),
-        disabled: Boolean(rule),
-      },
-      {
-        name: "end_date",
-        label: "Ends",
-        type: "date",
-        optional: true,
-        nullable: true,
-        value: rule?.end_date,
-        validate: (end, values) =>
-          end && end < values.start_date ? "The end date can't be before the start date." : "",
-      },
-    ],
-    toPayload: ({ frequency, start_date, ...values }) =>
-      rule ? values : { ...values, frequency, start_date },
-  }),
+    };
+  },
   onSaved: (saved, rule, page) => {
     const n = saved.occurrences_generated;
     if (!rule && n > 0) {
